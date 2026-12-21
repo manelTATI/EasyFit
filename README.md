@@ -37,7 +37,20 @@ icon and opens full screen like an app. Icons are in `icons/`, set up in `manife
 ## Deploy on Vercel
 
 Import this repo in Vercel as a new project. Use the "Other" framework preset with no build
-command and no output folder: Vercel serves `index.html` as it is.
+command and no output folder: Vercel serves `index.html` as it is, and `api/coach.js` runs as a
+server function.
+
+## AI coach (Groq, free)
+
+The coach answers through Groq's free tier. To turn it on:
+
+1. Make a free key at https://console.groq.com/keys (no card needed).
+2. In Vercel, open the EasyFit project, then Settings, then Environment Variables.
+3. Add `GROQ_API_KEY` with your key, then redeploy.
+
+The key stays in Vercel and is never in the app or in git. The coach only talks about training,
+keeps weights between 10 and 15 kg, and when a machine is busy it suggests another one with a
+Swap in button. The model is set at the top of `api/coach.js`.
 
 ## Pictures
 

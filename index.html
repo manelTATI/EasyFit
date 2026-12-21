@@ -59,7 +59,7 @@ h1,h2,p{margin:0}
   var S = {
     goal: 'build', mode: 'muscle', sel: { Chest: true, Lats: true, Biceps: false, Abs: false },
     filter: 'All', q: '', pose: 'finish', saved: false,
-    done: [true, true, false, false], rem: 84, total: 120, extra: []
+    done: [true, true, false, false], rem: 84, total: 120, chat: [], typing: false, workoutMachine: 'Chest press'
   };
   var MACHINES = [
     { name: 'Lat pulldown', muscle: 'Lats, biceps', group: 'Back', img: 'lat-start.jpg' },
@@ -222,18 +222,21 @@ h1,h2,p{margin:0}
   function clock() { var m = Math.floor(S.rem / 60), s = S.rem % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
   function ringOffset() { return (251.3 * (1 - S.rem / Math.max(S.total, S.rem, 1))).toFixed(1); }
   screens.workout = function () {
-    var cur = S.done.indexOf(false), reps = ['12 reps', '11 reps', '8-12 reps', '8-12 reps'];
+    var cur = S.done.indexOf(false), reps = ['12 reps', '11 reps', '8-12 reps', '8-12 reps'], W = WEIGHTS, wm = S.workoutMachine;
+    var wmImg = (MACHINES.filter(function (m) { return m.name === wm; })[0] || MACHINES[1]).img;
     var rows = S.done.map(function (d, i) {
       var c = i === cur;
       return '<div style="height:60px;padding:0 8px 0 22px;border-radius:999px;display:flex;align-items:center;background:' + (c ? '#FFFFFF' : 'rgba(255,255,255,.6)') + ';border:' + (c ? '2px solid #2456E6' : '1px solid rgba(255,255,255,.95)') + ';backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 6px 18px rgba(18,48,166,.06)">' +
-        '<span style="width:36px;font-size:17px;font-weight:600;color:#3B4258">' + (i + 1) + '</span><span style="width:125px;font-size:19px;font-weight:700">40 kg</span><span style="flex:1;font-size:17px;color:#1B2033">' + reps[i] + '</span>' +
+        '<span style="width:36px;font-size:17px;font-weight:600;color:#3B4258">' + (i + 1) + '</span><span style="width:125px;font-size:19px;font-weight:700">' + W[i] + '</span><span style="flex:1;font-size:17px;color:#1B2033">' + reps[i] + '</span>' +
         '<button type="button" data-act="set" data-arg="' + i + '" aria-pressed="' + d + '" aria-label="Set ' + (i + 1) + (d ? ' done' : ' not done') + '" class="tap" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (d ? '#2456E6' : '#FFFFFF') + ';border:2px solid ' + (d ? '#2456E6' : (c ? '#2456E6' : '#8A93AE')) + '">' + icon('M5 12.5l4.5 4.5L19 7.5', d ? '#FFFFFF' : 'transparent', 21, 2.6) + '</button></div>';
     }).join('');
     return '<div class="scr" style="background:linear-gradient(180deg,#DDF0FC 0%,#E4EEFD 45%,#C9D8F8 100%)">' +
-      '<img src="' + IMG + 'chest-press-cut.webp" alt="Chest press machine, start position" style="position:absolute;left:35px;top:40px;width:320px;height:320px">' +
+      (wm === 'Chest press'
+        ? '<img src="' + IMG + 'chest-press-cut.webp" alt="Chest press machine, start position" style="position:absolute;left:35px;top:40px;width:320px;height:320px">'
+        : '<img src="' + IMG + wmImg + '" alt="' + wm + ' machine" style="position:absolute;left:55px;top:70px;width:280px;height:280px;border-radius:44px;object-fit:cover;box-shadow:0 16px 40px rgba(18,48,166,.18)">') +
       roundBtn('#today', 'Close workout', icon('M6 6l12 12M18 6 6 18', '#0F1220', 22, 2.3), 16) +
       '<a href="#tutorial" class="tap" style="position:absolute;left:281px;top:56px;width:93px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:#0F1220;text-decoration:none;' + GL + '">How to</a>' +
-      '<div style="position:absolute;left:14px;top:370px;width:362px"><div style="height:40px;display:flex;align-items:flex-start;justify-content:space-between;padding:0 6px"><h1 style="font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.02em">Chest press</h1><span style="margin-top:11px;font-size:15px;color:#3B4258">1 of 6</span></div>' +
+      '<div style="position:absolute;left:14px;top:370px;width:362px"><div style="height:40px;display:flex;align-items:flex-start;justify-content:space-between;padding:0 6px"><h1 style="font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.02em">' + wm + '</h1><span style="margin-top:11px;font-size:15px;color:#3B4258">1 of 6</span></div>' +
       '<div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">' + rows + '</div></div>' +
       '<div role="timer" aria-label="Rest timer" style="position:absolute;left:14px;top:700px;width:362px;height:122px;padding:0 14px;border-radius:42px;display:flex;align-items:center;background:#FFC21A;box-shadow:0 14px 34px rgba(160,110,0,.28)">' +
       '<svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="40" fill="none" stroke="#FFF0C2" stroke-width="9"></circle><circle id="ring" class="ring" cx="46" cy="46" r="40" fill="none" stroke="#0F1220" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="' + ringOffset() + '" transform="rotate(-90 46 46)"></circle></svg>' +
@@ -242,22 +245,88 @@ h1,h2,p{margin:0}
       '<button type="button" data-act="skip" class="tap" style="margin-left:12px;width:68px;height:56px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;background:#0F1220">Skip</button></div></div>';
   };
 
-  function bubble(text, me, extra) {
-    return '<p style="align-self:' + (me ? 'flex-end' : 'flex-start') + ';max-width:' + (me ? 280 : 300) + 'px;padding:12px 18px;border-radius:' + (me ? '26px 26px 8px 26px' : '26px 26px 26px 8px') + ';background:' + (me ? '#2456E6' : '#FFFFFF') + ';color:' + (me ? '#FFFFFF' : '#0F1220') + ';font-size:17px;line-height:24px;' + (me ? '' : 'box-shadow:0 6px 18px rgba(18,48,166,.06);') + (extra || '') + '">' + esc(text) + '</p>';
+  var WEIGHTS = ['10 kg', '10 kg', '12.5 kg', '12.5 kg'];
+  function bubble(text, me, extra, id) {
+    return '<p' + (id ? ' id="' + id + '"' : '') + ' style="align-self:' + (me ? 'flex-end' : 'flex-start') + ';max-width:' + (me ? 280 : 300) + 'px;padding:12px 18px;border-radius:' + (me ? '26px 26px 8px 26px' : '26px 26px 26px 8px') + ';background:' + (me ? '#2456E6' : '#FFFFFF') + ';color:' + (me ? '#FFFFFF' : '#0F1220') + ';font-size:17px;line-height:24px;white-space:pre-line;' + (me ? '' : 'box-shadow:0 6px 18px rgba(18,48,166,.06);') + (extra || '') + '">' + esc(text) + '</p>';
   }
+  function swapCard(name) {
+    var m = MACHINES.filter(function (x) { return x.name === name; })[0];
+    if (!m) return '';
+    return '<div style="position:relative;width:300px;height:252px;flex:none;border-radius:34px;overflow:hidden;background:#DDF0FC"><img src="' + IMG + m.img + '" alt="' + m.name + ' machine" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">' +
+      '<div style="position:absolute;left:8px;top:182px;width:284px;height:62px;padding:0 8px 0 19px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;' + GL + '"><span style="font-size:17px;font-weight:700">' + m.name + '</span>' +
+      '<button type="button" data-act="swap" data-arg="' + m.name + '" class="tap" style="width:101px;height:46px;font-size:16px;' + RED + '">Swap in</button></div></div>';
+  }
+  var SUGGEST = ['The lat pulldown is busy', 'How heavy should I go?', 'How long should I rest?'];
   screens.coach = function () {
+    var msgs = S.chat.map(function (m, i) {
+      var live = S.typing && i === S.chat.length - 1;
+      return bubble(m.content || '…', m.role === 'user', m.error ? 'background:#FFE8A3;' : '', live ? 'live' : '') + (m.swap ? swapCard(m.swap) : '');
+    }).join('');
+    var chips = S.chat.length ? '' : '<div style="display:flex;flex-wrap:wrap;gap:8px">' + SUGGEST.map(function (q) {
+      return '<button type="button" data-act="ask" data-arg="' + q + '" class="tap" style="min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid #FFFFFF;background:rgba(255,255,255,.7);font-size:15px;font-weight:600;color:#2456E6;text-align:left">' + q + '</button>';
+    }).join('') + '</div>';
     return '<div class="scr" style="background:' + LIGHT + '"><div id="chat" class="noscroll" style="position:absolute;left:0;top:0;width:390px;height:674px;overflow-y:auto;padding:60px 14px 16px;display:flex;flex-direction:column;gap:12px">' +
       '<h1 style="margin-left:6px;min-height:43px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Coach</h1>' +
-      bubble('The lat pulldown is always busy. What else can I do?', true) + bubble('Use the seated row. It trains the same back muscles.', false) +
-      '<div style="position:relative;width:300px;height:252px;flex:none;border-radius:34px;overflow:hidden;background:linear-gradient(180deg,#DDF0FC 0%,#CFE3FA 100%)"><img src="' + IMG + 'seated-row-cut.webp" alt="Seated row machine" style="position:absolute;left:25px;top:-8px;width:250px;height:250px">' +
-      '<div style="position:absolute;left:8px;top:182px;width:284px;height:62px;padding:0 8px 0 19px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;' + GL + '"><span style="font-size:17px;font-weight:700">Seated row</span><a href="#workout" class="tap" style="width:101px;height:46px;font-size:16px;' + RED + '">Swap in</a></div></div>' +
-      bubble('Do it, thanks.', true) + bubble('Done. Keep 4 sets of 8-12.', false) +
-      S.extra.map(function (m) { return bubble(m.t, m.me); }).join('') + '</div>' +
+      bubble('Hi, I’m your coach. Tell me if a machine is busy, or ask me about weight, form or rest.', false) + chips + msgs + '</div>' +
       '<form id="ask" style="position:absolute;left:14px;top:684px;width:362px;height:60px;padding:0 6px 0 21px;border-radius:999px;display:flex;align-items:center;gap:8px;' + GL + '">' +
-      '<label style="flex:1;min-width:0;display:flex"><span class="sr">Message your coach</span><input id="draft" type="text" autocomplete="off" placeholder="Ask your coach" style="flex:1;min-width:0;height:44px;border:0;outline:none;background:transparent;font:inherit;font-size:17px;color:#0F1220"></label>' +
-      '<button type="submit" aria-label="Send" class="tap" style="width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#D92316">' + icon('M12 19V5M6 11l6-6 6 6', '#FFFFFF', 22, 2.4) + '</button></form>' +
+      '<label style="flex:1;min-width:0;display:flex"><span class="sr">Message your coach</span><input id="draft" type="text" autocomplete="off" maxlength="500" placeholder="Ask your coach" style="flex:1;min-width:0;height:44px;border:0;outline:none;background:transparent;font:inherit;font-size:17px;color:#0F1220"></label>' +
+      '<button type="submit" aria-label="Send" class="tap" style="width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (S.typing ? '#E8A39D' : '#D92316') + '">' + icon('M12 19V5M6 11l6-6 6 6', '#FFFFFF', 22, 2.4) + '</button></form>' +
       tabBar('coach') + '</div>';
   };
+  function coachContext() {
+    var picked = Object.keys(S.sel).filter(function (k) { return S.sel[k]; });
+    var cur = S.done.indexOf(false), n = nextSession();
+    return {
+      muscles: picked.join(', '),
+      plan: 'Upper body A, 6 machines, 58 min: Chest press 4 x 8-12, Lat pulldown 4 x 8-12, Shoulder press 3 x 8-12, Seated row, Leg press, Leg extension. They lift 10 to 15 kg at most on the machines, so keep every weight in that range.',
+      now: S.workoutMachine + (cur >= 0 ? ', set ' + (cur + 1) + ' of 4 at ' + WEIGHTS[cur] : ', all sets done'),
+      next: n ? DAY_NAMES[n.i] + ' at ' + fmtTime() + ' (' + routineFor(n.i) + ')' : ''
+    };
+  }
+  function cleanReply(t) { return t.replace(/\n?[ \t]*SWAP:[^\n]*\s*$/i, '').replace(/\n[ \t]*S(W(A(P)?)?)?:?\s*$/i, '').trim(); }
+  function scrollChat() { var c = document.getElementById('chat'); if (c) c.scrollTop = c.scrollHeight; }
+  function askCoach(text) {
+    if (S.typing || !text) return;
+    var history = S.chat.filter(function (m) { return !m.error && m.content; }).map(function (m) { return { role: m.role, content: m.raw || m.content }; });
+    history.push({ role: 'user', content: text });
+    S.chat.push({ role: 'user', content: text });
+    var reply = { role: 'assistant', content: '' };
+    S.chat.push(reply);
+    S.typing = true;
+    render('chat');
+    fetch('api/coach', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-12), context: coachContext() }) })
+      .then(function (r) {
+        if (!r.ok) return r.json().catch(function () { return {}; }).then(function (e) { throw new Error(e.error || 'failed'); });
+        var rd = r.body.getReader(), dec = new TextDecoder(), full = '';
+        function step() {
+          return rd.read().then(function (x) {
+            if (x.done) return full;
+            full += dec.decode(x.value, { stream: true });
+            reply.raw = full; reply.content = cleanReply(full);
+            var el = document.getElementById('live');
+            if (el) { el.textContent = reply.content || '…'; scrollChat(); }
+            return step();
+          });
+        }
+        return step();
+      })
+      .then(function (full) {
+        var m = full.match(/SWAP:\s*([^\n]+?)\s*\.?\s*$/i);
+        if (m) {
+          var hit = MACHINES.filter(function (x) { return x.name.toLowerCase() === m[1].trim().toLowerCase(); })[0];
+          if (hit) reply.swap = hit.name;
+        }
+        if (!reply.content) reply.content = 'Sorry, I have no answer for that. Try asking another way.';
+      })
+      .catch(function (err) {
+        var code = err && err.message;
+        reply.error = true;
+        reply.content = code === 'not_set_up' ? 'The coach is not set up yet. Add GROQ_API_KEY in Vercel, then try again.'
+          : (code === 'busy' || code === 'rate_limit') ? 'The coach is busy right now. Try again in a minute.'
+          : 'I could not reach the coach. Check your internet and try again.';
+      })
+      .then(function () { S.typing = false; if (current === 'coach') render('chat'); });
+  }
 
   screens.progress = function () {
     var bars = [['Chest', 10, '#D92316'], ['Lats', 9, '#D92316'], ['Quads', 7, '#2456E6'], ['Triceps', 7, '#2456E6']].map(function (b) {
@@ -267,9 +336,9 @@ h1,h2,p{margin:0}
     var curve = 'M23 129 C45 125 55 104 76 101 C98 98 108 80 126 79 C150 77 185 80 206 76 C228 72 236 53 256 51 C285 48 300 34 318 24';
     return '<div class="scr" style="background:' + LIGHT + '"><h1 style="position:absolute;left:20px;top:60px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Progress</h1>' +
       '<section aria-label="Chest press progress" style="position:absolute;left:14px;top:113px;width:362px;height:298px;border-radius:42px;overflow:hidden;background:' + BLUE + ';box-shadow:0 18px 40px rgba(18,48,166,.25);color:#FFFFFF">' +
-      '<div style="position:absolute;left:22px;top:22px"><h2 style="font-size:38px;line-height:45px;font-weight:800;letter-spacing:-.02em">+10 kg</h2><p style="margin-top:2px;font-size:17px;line-height:23px;color:rgba(255,255,255,.92)">Chest press since September</p></div>' +
-      '<span style="position:absolute;right:22px;top:22px;font-size:18px;line-height:24px;font-weight:700">40 kg</span>' +
-      '<svg width="342" height="160" viewBox="0 0 342 160" role="img" aria-label="Chest press weight rose from 30 kg on September 28 to 40 kg on December 7" style="position:absolute;left:10px;top:98px"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".32"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity=".06"></stop></linearGradient></defs>' +
+      '<div style="position:absolute;left:22px;top:22px"><h2 style="font-size:38px;line-height:45px;font-weight:800;letter-spacing:-.02em">+5 kg</h2><p style="margin-top:2px;font-size:17px;line-height:23px;color:rgba(255,255,255,.92)">Chest press since September</p></div>' +
+      '<span style="position:absolute;right:22px;top:22px;font-size:18px;line-height:24px;font-weight:700">15 kg</span>' +
+      '<svg width="342" height="160" viewBox="0 0 342 160" role="img" aria-label="Chest press weight rose from 10 kg on September 28 to 15 kg on December 7" style="position:absolute;left:10px;top:98px"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".32"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity=".06"></stop></linearGradient></defs>' +
       '<path d="' + curve + ' L318 160 L23 160 Z" fill="url(#area)"></path><path class="line" d="' + curve + '" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"></path><circle cx="318" cy="24" r="9" fill="#FFC21A" stroke="#FFFFFF" stroke-width="3"></circle></svg>' +
       '<div style="position:absolute;left:10px;top:264px;width:342px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center;font-size:13px;line-height:16px;font-weight:500;color:rgba(255,255,255,.92)"><span>Sep 28</span><span>Oct 12</span><span>Oct 26</span><span>Nov 9</span><span>Nov 23</span><span>Dec 7</span></div></section>' +
       '<div style="position:absolute;left:14px;top:425px;width:362px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">' + tile('38', 'workouts') + tile('4', 'this week') + tile('-2 kg', 'weight') + '</div>' +
@@ -430,7 +499,9 @@ h1,h2,p{margin:0}
     day: function (a) { SCH.days[+a] = !SCH.days[+a]; saveSch(); },
     lead: function (a) { SCH.lead = +a; saveSch(); },
     notify: function () { toggleNotify(); return true; },
-    ics: function () { downloadCalendar(); }
+    ics: function () { downloadCalendar(); },
+    ask: function (a) { askCoach(a); return true; },
+    swap: function (a) { S.workoutMachine = a; S.done = [false, false, false, false]; location.hash = '#workout'; return true; }
   };
   phone.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
@@ -444,9 +515,8 @@ h1,h2,p{margin:0}
     if (e.target.id !== 'ask') return;
     e.preventDefault();
     var t = document.getElementById('draft').value.trim();
-    if (!t) return;
-    S.extra.push({ t: t, me: true }, { t: 'Got it. I will update today’s plan.', me: false });
-    render('chat');
+    if (!t || S.typing) return;
+    askCoach(t);
   });
   phone.addEventListener('change', function (e) {
     if (e.target.id === 'time' && e.target.value) { SCH.time = e.target.value; SCH.fired = ''; saveSch(); render(false); }

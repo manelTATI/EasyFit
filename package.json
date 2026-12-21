@@ -1,0 +1,7 @@
+{
+  "name": "easyfit",
+  "private": true,
+  "type": "module",
+  "description": "EasyFit gym app prototype. No build step: index.html is served as it is, api/coach.js runs on Vercel.",
+  "engines": { "node": ">=18" }
+}
