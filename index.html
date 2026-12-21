@@ -4,7 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#2458EA">
-<title>EasyFit prototype</title>
+<title>EasyFit</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EasyFit">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -148,7 +155,7 @@ h1,h2,p{margin:0}
         '<div style="padding:8px 4px 0;font-size:17px;line-height:22px;font-weight:700">' + name + '</div><div style="padding:0 4px;font-size:14px;line-height:18px;color:#3B4258">' + sets + '</div></a>';
     };
     return '<div class="scr" style="background:' + LIGHT + '">' +
-      '<div style="position:absolute;left:20px;top:60px"><p style="font-size:16px;line-height:21px;font-weight:500;color:#3B4258">Monday, December 21</p><h1 style="margin-top:2px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Today</h1></div>' +
+      '<div style="position:absolute;left:20px;top:60px"><p style="font-size:16px;line-height:21px;font-weight:500;color:#3B4258">' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + '</p><h1 style="margin-top:2px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Today</h1></div>' + nextPill() +
       '<div style="position:absolute;left:14px;top:136px;width:362px;height:372px;border-radius:40px;overflow:hidden;background:' + BLUE + ';box-shadow:0 18px 40px rgba(18,48,166,.25)">' +
       '<img src="' + IMG + 'body-front-chest.webp" alt="3D body showing the muscles trained today: chest and lats" style="position:absolute;left:138px;top:42px;width:237px;height:620px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">' +
       '<div style="position:absolute;left:22px;top:24px;width:170px;color:#FFFFFF"><h2 style="font-size:32px;line-height:36px;font-weight:700;letter-spacing:-.02em">Upper body A</h2><p style="margin-top:8px;font-size:17px;line-height:23px;color:rgba(255,255,255,.92)">6 machines, 58 min</p></div>' +
@@ -270,7 +277,127 @@ h1,h2,p{margin:0}
       tabBar('progress') + '</div>';
   };
 
-  var TITLES = { goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Machines', tutorial: 'Lat pulldown', workout: 'Workout', coach: 'Coach', progress: 'Progress' };
+
+  // ---------- Routine schedule and reminders ----------
+  var DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  var DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  var ICS_DAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  var ROUTINES = ['Upper body A', 'Lower body A', 'Upper body B', 'Lower body B'];
+  var LEADS = [[0, 'At start'], [15, '15 min'], [30, '30 min'], [60, '1 hour']];
+  var SCH = { days: [true, true, false, true, true, false, false], time: '18:00', lead: 30, notify: false, fired: '' };
+  try { var saved = JSON.parse(localStorage.getItem('easyfit-schedule') || 'null'); if (saved && saved.days && saved.days.length === 7) SCH = Object.assign(SCH, saved); } catch (e) {}
+  var MSG = { notify: '', cal: '' };
+  function saveSch() { try { localStorage.setItem('easyfit-schedule', JSON.stringify(SCH)); } catch (e) {} }
+  function dayIdx(d) { return (d.getDay() + 6) % 7; }
+  function routineFor(i) { var k = 0; for (var j = 0; j < i; j++) if (SCH.days[j]) k++; return ROUTINES[k % ROUTINES.length]; }
+  function hm() { var p = SCH.time.split(':'); return [+p[0] || 0, +p[1] || 0]; }
+  function fmtTime() { var t = hm(), h = t[0] % 12 || 12; return h + ':' + (t[1] < 10 ? '0' : '') + t[1] + ' ' + (t[0] < 12 ? 'AM' : 'PM'); }
+  function sessionOn(date) { var t = hm(); var d = new Date(date); d.setHours(t[0], t[1], 0, 0); return d; }
+  function nextSession() {
+    var now = new Date();
+    for (var k = 0; k < 8; k++) {
+      var d = new Date(now); d.setDate(now.getDate() + k);
+      var i = dayIdx(d);
+      if (SCH.days[i] && sessionOn(d) > now) return { i: i, date: sessionOn(d), today: k === 0 };
+    }
+    return null;
+  }
+  function nextPill() {
+    var n = nextSession();
+    var label = n ? (n.today ? 'Today' : DAY_SHORT[n.i]) + ' ' + fmtTime() : 'Set your days';
+    return '<a href="#schedule" class="tap" aria-label="Schedule and reminders, next workout ' + label + '" style="position:absolute;right:14px;top:66px;height:44px;padding:0 16px 0 12px;border-radius:999px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:#0F1220;text-decoration:none;z-index:3;' + GL + '">' +
+      icon('M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0', '#2456E6', 20, 2) + label + '</a>';
+  }
+  function isIOS() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+  function standalone() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+  function leadText() { return SCH.lead ? (SCH.lead === 60 ? '1 hour' : SCH.lead + ' min') + ' before' : 'when'; }
+
+  screens.schedule = function () {
+    var count = SCH.days.filter(Boolean).length;
+    var dayBtns = SCH.days.map(function (on, i) {
+      return '<button type="button" data-act="day" data-arg="' + i + '" aria-pressed="' + on + '" aria-label="' + DAY_NAMES[i] + '" class="tap" style="height:44px;border:0;border-radius:50%;font-size:16px;font-weight:700;background:' + (on ? '#2456E6' : '#EEF2FD') + ';color:' + (on ? '#FFFFFF' : '#1B2033') + '">' + DAY_NAMES[i][0] + '</button>';
+    }).join('');
+    var rows = SCH.days.map(function (on, i) {
+      if (!on) return '';
+      return '<li style="height:28px;display:flex;align-items:center;gap:12px;font-size:16px"><span style="width:40px;font-weight:700">' + DAY_SHORT[i] + '</span><span style="flex:1">' + routineFor(i) + '</span><span style="color:#3B4258">' + fmtTime() + '</span></li>';
+    }).join('');
+    var leads = LEADS.map(function (l) {
+      var on = SCH.lead === l[0];
+      return '<button type="button" data-act="lead" data-arg="' + l[0] + '" aria-pressed="' + on + '" class="tap" style="flex:1;height:46px;border:0;border-radius:999px;font-size:15px;font-weight:600;color:#0F1220;background:' + (on ? '#FFFFFF' : 'transparent') + ';box-shadow:' + (on ? '0 4px 12px rgba(18,48,166,.14)' : 'none') + '">' + l[1] + '</button>';
+    }).join('');
+    var on = SCH.notify && 'Notification' in window && Notification.permission === 'granted';
+    var note = MSG.notify || (isIOS() && !standalone()
+      ? 'On iPhone, first tap Share, then Add to Home Screen, and open EasyFit from your Home Screen.'
+      : (on ? 'You get a reminder ' + leadText() + ' each workout while EasyFit is open or in the background.' : 'Get a reminder ' + leadText() + ' each workout.'));
+    var card = 'flex:none;padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);';
+    return '<div class="scr noscroll" style="overflow-y:auto;background:' + LIGHT + '">' +
+      roundBtn('#today', 'Back to today', icon('M14.5 5.5 8 12l6.5 6.5', '#0F1220', 22, 2.2), 16) +
+      '<div style="padding:120px 14px 40px;display:flex;flex-direction:column;gap:16px">' +
+      '<div style="padding:0 6px"><h1 style="font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Schedule</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">Pick your gym days. EasyFit reminds you before each workout.</p></div>' +
+      '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Your week</h2><p style="margin-top:2px;font-size:15px;line-height:20px;color:#3B4258">' + (count ? count + (count === 1 ? ' day' : ' days') + ' a week' : 'Pick at least one day') + '</p>' +
+      '<div role="group" aria-label="Gym days" style="margin-top:14px;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px">' + dayBtns + '</div>' +
+      (rows ? '<ul style="list-style:none;margin:14px 0 0;padding:0">' + rows + '</ul>' : '') + '</section>' +
+      '<section style="' + card + '"><label for="time" style="display:block;font-size:21px;line-height:25px;font-weight:700">Time</label>' +
+      '<input id="time" type="time" value="' + SCH.time + '" style="margin-top:12px;width:100%;height:56px;padding:0 20px;border:0;border-radius:999px;background:#EEF2FD;font:inherit;font-size:24px;font-weight:700;color:#0F1220"></section>' +
+      '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Remind me</h2>' +
+      '<div role="group" aria-label="Reminder time" style="margin-top:12px;height:56px;padding:5px;border-radius:999px;display:flex;background:#EEF2FD">' + leads + '</div>' +
+      '<p style="margin-top:8px;font-size:15px;line-height:20px;color:#3B4258">' + (SCH.lead ? 'before each workout' : 'when each workout starts') + '</p></section>' +
+      '<section style="' + card + 'display:flex;align-items:center;gap:14px"><div style="flex:1"><h2 id="notifyLabel" style="font-size:17px;line-height:22px;font-weight:700">Phone notifications</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">' + esc(note) + '</p></div>' +
+      '<button type="button" role="switch" aria-checked="' + on + '" aria-labelledby="notifyLabel" data-act="notify" class="tap" style="width:56px;height:34px;flex:none;border:0;border-radius:999px;padding:3px;display:flex;justify-content:' + (on ? 'flex-end' : 'flex-start') + ';background:' + (on ? '#2456E6' : '#C9D2EA') + '"><span style="width:28px;height:28px;border-radius:50%;background:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.2)"></span></button></section>' +
+      '<button type="button" data-act="ics" class="tap" style="height:56px;flex:none;gap:10px;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.25)">' + icon('M5 5.5h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1zM4 10h16M8.5 3.5v4M15.5 3.5v4', '#FFFFFF', 20, 2.2) + 'Add to my calendar</button>' +
+      '<p style="text-align:center;font-size:15px;line-height:21px;color:#3B4258">' + esc(MSG.cal || 'Your calendar reminds you ' + leadText() + ' each workout, even when EasyFit is closed.') + '</p>' +
+      '</div></div>';
+  };
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function icsLocal(d) { return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00'; }
+  function downloadCalendar() {
+    if (!SCH.days.some(Boolean)) { MSG.cal = 'Pick at least one day first.'; return; }
+    var now = new Date(), stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EasyFit//Routine//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:EasyFit'];
+    SCH.days.forEach(function (on, i) {
+      if (!on) return;
+      var d = new Date(now); d.setDate(now.getDate() + ((i - dayIdx(now) + 7) % 7));
+      var start = sessionOn(d), end = new Date(start.getTime() + 58 * 60000);
+      L.push('BEGIN:VEVENT', 'UID:easyfit-' + ICS_DAY[i] + '-' + stamp + '@easyfit', 'DTSTAMP:' + stamp,
+        'DTSTART:' + icsLocal(start), 'DTEND:' + icsLocal(end), 'RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAY[i],
+        'SUMMARY:EasyFit: ' + routineFor(i), 'DESCRIPTION:6 machines\\, 58 min. Open EasyFit to start.',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:EasyFit: ' + routineFor(i), 'TRIGGER:-PT' + SCH.lead + 'M', 'END:VALARM', 'END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    var url = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], { type: 'text/calendar' }));
+    var a = document.createElement('a'); a.href = url; a.download = 'easyfit-routine.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    MSG.cal = 'Calendar file ready. Open it and tap Add All to save your routine.';
+  }
+  function toggleNotify() {
+    if (SCH.notify) { SCH.notify = false; MSG.notify = ''; saveSch(); render(false); return; }
+    if (!('Notification' in window)) {
+      MSG.notify = isIOS() ? 'On iPhone, first tap Share, then Add to Home Screen, and open EasyFit from your Home Screen.' : 'This browser cannot show notifications.';
+      render(false); return;
+    }
+    Notification.requestPermission().then(function (p) {
+      SCH.notify = p === 'granted';
+      MSG.notify = p === 'granted' ? '' : 'Notifications are blocked. Turn them on for EasyFit in your phone Settings.';
+      saveSch(); render(false);
+    });
+  }
+  function checkReminder() {
+    if (!SCH.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+    var now = new Date(), i = dayIdx(now);
+    if (!SCH.days[i]) return;
+    var at = new Date(sessionOn(now).getTime() - SCH.lead * 60000);
+    var key = now.toDateString();
+    if (SCH.fired === key || now < at || now - at > 10 * 60000) return;
+    SCH.fired = key; saveSch();
+    var title = 'EasyFit: ' + routineFor(i);
+    var opts = { body: (SCH.lead ? 'Starts at ' + fmtTime() + '. Time to get ready.' : 'Time to train. Tap to start.'), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'easyfit-reminder', data: { url: './#today' } };
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(function (r) { r.showNotification(title, opts); });
+    else try { new Notification(title, opts); } catch (e) {}
+  }
+
+  var TITLES = { goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Machines', tutorial: 'Lat pulldown', workout: 'Workout', coach: 'Coach', progress: 'Progress', schedule: 'Schedule' };
   var phone = document.getElementById('phone');
   var current = null;
   function render(animate) {
@@ -299,13 +426,16 @@ h1,h2,p{margin:0}
     save: function () { S.saved = !S.saved; },
     set: function (a) { var i = +a; var was = S.done[i]; S.done[i] = !was; if (!was) { S.rem = 90; S.total = 90; } },
     add30: function () { S.rem += 30; S.total = Math.max(S.total, S.rem); },
-    skip: function () { S.rem = 0; }
+    skip: function () { S.rem = 0; },
+    day: function (a) { SCH.days[+a] = !SCH.days[+a]; saveSch(); },
+    lead: function (a) { SCH.lead = +a; saveSch(); },
+    notify: function () { toggleNotify(); return true; },
+    ics: function () { downloadCalendar(); }
   };
   phone.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
     if (!el) return;
-    actions[el.dataset.act](el.dataset.arg);
-    render(false);
+    if (actions[el.dataset.act](el.dataset.arg) !== true) render(false);
   });
   phone.addEventListener('input', function (e) {
     if (e.target.id === 'search') { S.q = e.target.value; document.getElementById('grid').innerHTML = machineGrid(); }
@@ -318,6 +448,12 @@ h1,h2,p{margin:0}
     S.extra.push({ t: t, me: true }, { t: 'Got it. I will update today’s plan.', me: false });
     render('chat');
   });
+  phone.addEventListener('change', function (e) {
+    if (e.target.id === 'time' && e.target.value) { SCH.time = e.target.value; SCH.fired = ''; saveSch(); render(false); }
+  });
+  setInterval(checkReminder, 20000);
+  document.addEventListener('visibilitychange', checkReminder);
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   window.addEventListener('hashchange', function () { render(true); });
   setInterval(function () {
     if (S.rem <= 0) return;

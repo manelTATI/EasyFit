@@ -17,6 +17,22 @@ On a computer it shows a phone in the middle of the page; on a phone it fills th
 6. Workout (sets and rest timer)
 7. AI coach
 8. Progress
+9. Schedule (gym days, time and reminders), opened from the bell on Today
+
+## Reminders
+
+On Schedule you pick your gym days, the time and when to be reminded (at start, 15 min,
+30 min or 1 hour before). Two kinds of reminder:
+
+- **Add to my calendar** downloads a calendar file with a weekly event and alarm for each day.
+  Your phone's calendar then reminds you even when EasyFit is closed.
+- **Phone notifications** show a reminder while EasyFit is open or in the background.
+  On iPhone this needs iOS 16.4 or later and EasyFit added to the Home Screen.
+
+## Home Screen icon
+
+On iPhone, open the site in Safari, tap Share, then Add to Home Screen. EasyFit gets its own
+icon and opens full screen like an app. Icons are in `icons/`, set up in `manifest.webmanifest`.
 
 ## Deploy on Vercel
 
