@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2458EA">
+<title>EasyFit prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#DCE4F7;font-family:Inter,-apple-system,'SF Pro Text',system-ui,sans-serif;color:#0F1220;overflow:hidden;-webkit-font-smoothing:antialiased}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#phone{width:390px;height:844px;position:relative;overflow:hidden;border-radius:48px;box-shadow:0 30px 80px rgba(18,48,166,.28);transform-origin:center center;flex:none;background:#F3F6FD}
+@media (max-width:500px){body{background:#F3F6FD}#phone{border-radius:0;box-shadow:none}}
+.scr{position:absolute;inset:0;overflow:hidden}
+.enter{animation:efIn .5s cubic-bezier(.34,1.4,.64,1)}
+@keyframes efIn{from{transform:translateY(28px) scale(.97);opacity:.6}to{transform:none;opacity:1}}
+.pose{animation:efPose .5s cubic-bezier(.34,1.4,.64,1)}
+@keyframes efPose{from{opacity:.4;transform:scale(.97)}to{opacity:1;transform:none}}
+.line{stroke-dasharray:420;animation:efDraw 1.1s cubic-bezier(.3,.7,.2,1)}
+@keyframes efDraw{from{stroke-dashoffset:420}to{stroke-dashoffset:0}}
+.bar{transform-origin:left center;animation:efGrow .7s cubic-bezier(.34,1.3,.64,1)}
+@keyframes efGrow{from{transform:scaleX(.2)}to{transform:none}}
+.tap{transition:transform .4s cubic-bezier(.34,1.4,.64,1),background .3s,color .3s;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tap:active{transform:scale(.95)}
+.ring{transition:stroke-dashoffset 1s linear}
+.skin{transition:filter .5s ease}
+.noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}
+button{font:inherit;color:inherit}
+a{color:inherit}
+input::placeholder{color:#5A6178}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2,p{margin:0}
+:focus-visible{outline:3px solid #FFC21A;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.enter,.pose,.line,.bar{animation:none}.tap,.ring,.skin{transition:none}}
+</style>
+</head>
+<body>
+<div id="stage"><main id="phone" aria-live="polite"></main></div>
+<script>
+(function () {
+  var IMG = 'img/';
+  var GL = 'background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.95);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:0 10px 30px rgba(18,48,166,.12);';
+  var GD = 'background:rgba(16,44,160,.42);border:1px solid rgba(255,255,255,.34);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);';
+  var BLUE = 'linear-gradient(180deg,#4D8BFF 0%,#2458EA 50%,#1230A6 100%)';
+  var LIGHT = 'linear-gradient(180deg,#EEF2FD 0%,#E9EEFC 60%,#DFE6FA 100%)';
+  var RED = 'background:#D92316;color:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;border:0;border-radius:999px;';
+
+  var S = {
+    goal: 'build', mode: 'muscle', sel: { Chest: true, Lats: true, Biceps: false, Abs: false },
+    filter: 'All', q: '', pose: 'finish', saved: false,
+    done: [true, true, false, false], rem: 84, total: 120, extra: []
+  };
+  var MACHINES = [
+    { name: 'Lat pulldown', muscle: 'Lats, biceps', group: 'Back', img: 'lat-start.jpg' },
+    { name: 'Chest press', muscle: 'Chest, triceps', group: 'Chest', img: 'chest-press.jpg' },
+    { name: 'Leg press', muscle: 'Quads, glutes', group: 'Legs', img: 'leg-press.jpg' },
+    { name: 'Seated row', muscle: 'Upper back', group: 'Back', img: 'seated-row.jpg' },
+    { name: 'Shoulder press', muscle: 'Front shoulders', group: 'Shoulders', img: 'shoulder-press.jpg' },
+    { name: 'Leg extension', muscle: 'Quads', group: 'Legs', img: 'leg-extension.jpg' }
+  ];
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function icon(d, color, size, sw) { return '<svg width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"></path></svg>'; }
+
+  function tabBar(active) {
+    var tabs = [
+      ['today', 'Today', 'M5 5.5h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1zM4 10h16M8.5 3.5v4M15.5 3.5v4'],
+      ['body', 'Body', 'M12 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4.5 9l7.5 1 7.5-1M12 10v5M8.5 21l3.5-6 3.5 6'],
+      ['machines', 'Machines', 'M6.5 7.5v9M17.5 7.5v9M3.5 10v4M20.5 10v4M6.5 12h11'],
+      ['progress', 'Progress', 'M6 19V12M11 19V6M16 19v-9M3.5 19.5h17']
+    ];
+    var h = '<nav aria-label="Main" style="position:absolute;left:14px;top:756px;width:362px;height:66px;display:flex;gap:10px;z-index:5">' +
+      '<div style="width:286px;height:66px;padding:5px;border-radius:999px;display:flex;' + GL + 'box-shadow:0 12px 32px rgba(18,48,166,.18)">';
+    tabs.forEach(function (t) {
+      var on = t[0] === active, c = on ? '#2456E6' : '#1B2033';
+      h += '<a href="#' + t[0] + '" class="tap"' + (on ? ' aria-current="page"' : '') + ' style="flex:1;min-width:0;height:56px;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none;color:' + c + ';background:' + (on ? 'rgba(36,86,230,.13)' : 'transparent') + '">' +
+        icon(t[2], c, 23, 1.9) + '<span style="font-size:12px;font-weight:600;line-height:15px">' + t[1] + '</span></a>';
+    });
+    h += '</div><a href="#coach" aria-label="AI coach" class="tap" style="width:66px;height:66px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;' + GL + 'box-shadow:0 12px 32px rgba(18,48,166,.18);' + (active === 'coach' ? 'background:rgba(220,230,253,.92);' : '') + '">' +
+      '<svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="#2456E6" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.6c.2.5.6.9 1.1 1.1L20.6 11.6l-5.6 1.9c-.5.2-.9.6-1.1 1.1L12 20.2l-1.9-5.6c-.2-.5-.6-.9-1.1-1.1L3.4 11.6l5.6-1.9c.5-.2.9-.6 1.1-1.1z"></path></svg></a></nav>';
+    return h;
+  }
+  function rings(x, y, w, h) {
+    var cx = w / 2, cy = h / 2;
+    return '<svg aria-hidden="true" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" style="position:absolute;left:' + x + 'px;top:' + y + 'px" fill="none" stroke="#FFFFFF" stroke-width="1.5">' +
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (cx - 3) + '" ry="' + (cy - 3) + '" stroke-opacity=".22"></ellipse>' +
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (cx * .77) + '" ry="' + (cy * .73) + '" stroke-opacity=".3"></ellipse>' +
+      '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + (cx * .55) + '" ry="' + (cy * .51) + '" stroke-opacity=".45" fill="#FFFFFF" fill-opacity=".07"></ellipse></svg>';
+  }
+  function roundBtn(href, label, svg, left) {
+    return '<a href="' + href + '" aria-label="' + label + '" class="tap" style="position:absolute;left:' + left + 'px;top:56px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;z-index:3;' + GL + '">' + svg + '</a>';
+  }
+
+  var screens = {};
+
+  screens.goal = function () {
+    var goals = [
+      ['build', 'Build muscle', 'Bigger and fuller', 'M6.5 7.5v9M17.5 7.5v9M3.5 10v4M20.5 10v4M6.5 12h11'],
+      ['lose', 'Lose fat', 'Keep your muscle', 'M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM9 10a3 3 0 0 1 6 0z'],
+      ['strong', 'Get stronger', 'Lift heavier', 'M5 19V10M10 19V5M15 19v-8M3 19.5h18'],
+      ['fit', 'Get fitter', 'More energy', 'M12 3.5s6 6.4 6 10.8a6 6 0 0 1-12 0c0-4.4 6-10.8 6-10.8z']
+    ];
+    var tiles = goals.map(function (g) {
+      var on = S.goal === g[0];
+      return '<button type="button" data-act="goal" data-arg="' + g[0] + '" aria-pressed="' + on + '" class="tap" style="height:118px;padding:15px 17px;border-radius:30px;border:1px solid ' + (on ? '#FFFFFF' : 'rgba(255,255,255,.38)') + ';background:' + (on ? '#FFFFFF' : 'rgba(255,255,255,.13)') + ';display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left">' +
+        icon(g[3], on ? '#D92316' : '#FFFFFF', 26) +
+        '<span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:18px;line-height:23px;font-weight:700;color:' + (on ? '#0F1220' : '#FFFFFF') + '">' + g[1] + '</span>' +
+        '<span style="font-size:14px;line-height:19px;color:' + (on ? '#3B4258' : 'rgba(255,255,255,.88)') + '">' + g[2] + '</span></span></button>';
+    }).join('');
+    return '<div class="scr" style="background:' + BLUE + '">' + rings(-35, 453, 460, 129) +
+      '<div style="position:absolute;left:0;top:0;width:390px;height:760px;overflow:hidden"><img src="' + IMG + 'body-front.webp" alt="3D body with the chest and lats highlighted in red" style="position:absolute;left:31px;top:70px;width:328px;height:860px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))"></div>' +
+      '<div style="position:absolute;left:12px;top:424px;width:366px;height:408px;padding:23px 17px 17px;border-radius:42px;background:rgba(20,52,180,.5);border:1px solid rgba(255,255,255,.34);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);box-shadow:0 18px 44px rgba(8,24,100,.35);display:flex;flex-direction:column;gap:16px">' +
+      '<h1 style="margin-left:6px;font-size:34px;line-height:34px;font-weight:700;letter-spacing:-.02em;color:#FFFFFF">What’s your goal?</h1>' +
+      '<div role="group" aria-label="Goal" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' + tiles + '</div>' +
+      '<a href="#body" class="tap" style="height:56px;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.3)">Continue</a></div></div>';
+  };
+
+  screens.body = function () {
+    var skin = S.mode === 'skin';
+    var picked = Object.keys(S.sel).filter(function (k) { return S.sel[k]; });
+    var stat = function (x, y, v, l, right) {
+      return '<button type="button" class="tap" style="position:absolute;' + (right ? 'right' : 'left') + ':16px;top:' + y + 'px;height:68px;padding:0 17px;border-radius:24px;text-align:left;color:#FFFFFF;' + GD + 'box-shadow:0 10px 28px rgba(8,24,100,.22)">' +
+        '<span style="display:block;font-size:20px;line-height:26px;font-weight:700">' + v + '</span><span style="display:block;font-size:14px;line-height:19px;color:rgba(255,255,255,.9)">' + l + '</span></button>';
+    };
+    var seg = function (act, label, on) {
+      return '<button type="button" data-act="' + act + '" aria-pressed="' + on + '" class="tap" style="flex:1;height:46px;border:0;border-radius:999px;font-size:15px;font-weight:600;background:' + (on ? '#FFFFFF' : 'transparent') + ';color:' + (on ? '#0F1220' : '#FFFFFF') + '">' + label + '</button>';
+    };
+    var chips = ['Chest', 'Lats', 'Biceps', 'Abs'].map(function (m) {
+      var on = !!S.sel[m];
+      return '<button type="button" data-act="muscle" data-arg="' + m + '" aria-pressed="' + on + '" class="tap" style="flex:1;height:46px;border:0;border-radius:999px;font-size:16px;font-weight:600;background:' + (on ? '#FFFFFF' : 'transparent') + ';color:' + (on ? '#0F1220' : '#FFFFFF') + '">' + m + '</button>';
+    }).join('');
+    return '<div class="scr" style="background:' + BLUE + ';color:#FFFFFF">' + rings(-15, 514, 420, 118) +
+      '<img src="' + IMG + 'body-front.webp" alt="Your 3D body' + (picked.length ? ', selected: ' + picked.join(', ') : '') + '" class="skin" style="position:absolute;left:103px;top:118px;width:185px;height:486px;filter:' + (skin ? 'sepia(.7) saturate(1.5) hue-rotate(-12deg) brightness(1.02) ' : '') + 'drop-shadow(0 0 14px rgba(255,255,255,.35))">' +
+      '<h1 style="position:absolute;left:20px;top:62px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Your body</h1>' +
+      '<div role="group" aria-label="View" style="position:absolute;left:218px;top:56px;width:156px;height:54px;padding:4px;border-radius:999px;display:flex;' + GD + '">' + seg('muscleView', 'Muscle', !skin) + seg('skinView', 'Skin', skin) + '</div>' +
+      stat(16, 168, '78 kg', 'Weight') + stat(16, 388, '175 cm', 'Height') + stat(0, 278, '21%', 'Body fat', true) +
+      '<div role="group" aria-label="Muscles to train" style="position:absolute;left:14px;top:614px;width:362px;height:56px;padding:5px;border-radius:999px;display:flex;' + GD + '">' + chips + '</div>' +
+      '<a href="#machines" class="tap" style="position:absolute;left:14px;top:684px;width:362px;height:56px;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.3)">Show ' + Math.max(picked.length * 4, 4) + ' machines</a>' +
+      tabBar('body') + '</div>';
+  };
+
+  screens.today = function () {
+    var card = function (href, img, name, sets) {
+      return '<a href="' + href + '" class="tap" style="width:150px;flex:none;text-decoration:none;color:#0F1220"><img src="' + IMG + img + '" alt="' + name + ' machine" style="display:block;width:150px;height:150px;border-radius:30px;object-fit:cover">' +
+        '<div style="padding:8px 4px 0;font-size:17px;line-height:22px;font-weight:700">' + name + '</div><div style="padding:0 4px;font-size:14px;line-height:18px;color:#3B4258">' + sets + '</div></a>';
+    };
+    return '<div class="scr" style="background:' + LIGHT + '">' +
+      '<div style="position:absolute;left:20px;top:60px"><p style="font-size:16px;line-height:21px;font-weight:500;color:#3B4258">Monday, December 21</p><h1 style="margin-top:2px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Today</h1></div>' +
+      '<div style="position:absolute;left:14px;top:136px;width:362px;height:372px;border-radius:40px;overflow:hidden;background:' + BLUE + ';box-shadow:0 18px 40px rgba(18,48,166,.25)">' +
+      '<img src="' + IMG + 'body-front-chest.webp" alt="3D body showing the muscles trained today: chest and lats" style="position:absolute;left:138px;top:42px;width:237px;height:620px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">' +
+      '<div style="position:absolute;left:22px;top:24px;width:170px;color:#FFFFFF"><h2 style="font-size:32px;line-height:36px;font-weight:700;letter-spacing:-.02em">Upper body A</h2><p style="margin-top:8px;font-size:17px;line-height:23px;color:rgba(255,255,255,.92)">6 machines, 58 min</p></div>' +
+      '<div style="position:absolute;left:12px;top:290px;width:338px;height:70px;padding:0 9px 0 21px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;' + GD + '">' +
+      '<div style="color:#FFFFFF"><div style="font-size:17px;line-height:22px;font-weight:700">Day 1 of 4</div><div style="font-size:14px;line-height:17px;color:rgba(255,255,255,.9)">Chest and back</div></div>' +
+      '<a href="#workout" class="tap" style="width:114px;height:52px;gap:8px;font-size:18px;' + RED + 'box-shadow:0 8px 20px rgba(120,10,0,.3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>Start</a></div></div>' +
+      '<h2 style="position:absolute;left:20px;top:530px;font-size:21px;line-height:25px;font-weight:700">Up first</h2>' +
+      '<div class="noscroll" style="position:absolute;left:0;top:569px;width:390px;display:flex;gap:12px;overflow-x:auto;padding:0 20px 120px">' +
+      card('#workout', 'chest-press.jpg', 'Chest press', '4 sets of 8-12') + card('#tutorial', 'lat-start.jpg', 'Lat pulldown', '4 sets of 8-12') + card('#tutorial', 'shoulder-press.jpg', 'Shoulder press', '3 sets of 8-12') +
+      '</div>' + tabBar('today') + '</div>';
+  };
+
+  function machineGrid() {
+    var q = S.q.trim().toLowerCase();
+    var items = MACHINES.filter(function (m) { return (S.filter === 'All' || m.group === S.filter) && (!q || (m.name + ' ' + m.muscle).toLowerCase().indexOf(q) >= 0); });
+    if (!items.length) return '<p style="grid-column:1/-1;font-size:16px;color:#3B4258;padding:0 6px">No machines match. Try another muscle.</p>';
+    return items.map(function (m) {
+      return '<a href="#tutorial" class="tap" style="position:relative;display:block;height:210px;text-decoration:none;color:#0F1220"><img src="' + IMG + m.img + '" alt="' + m.name + ' machine" style="display:block;width:175px;height:175px;border-radius:32px;object-fit:cover">' +
+        '<span style="position:absolute;left:7px;top:146px;width:161px;height:58px;padding:9px 15px;border-radius:24px;' + GL + 'background:rgba(255,255,255,.78)"><span style="display:block;font-size:16px;line-height:20px;font-weight:700">' + m.name + '</span><span style="display:block;font-size:14px;line-height:19px;color:#3B4258">' + m.muscle + '</span></span></a>';
+    }).join('');
+  }
+  screens.machines = function () {
+    var chips = ['All', 'Chest', 'Back', 'Legs', 'Shoulders'].map(function (f) {
+      var on = S.filter === f;
+      return '<button type="button" data-act="filter" data-arg="' + f + '" aria-pressed="' + on + '" class="tap" style="height:44px;flex:none;padding:0 17px;border-radius:999px;font-size:16px;font-weight:600;background:' + (on ? '#2456E6' : '#FFFFFF') + ';color:' + (on ? '#FFFFFF' : '#0F1220') + ';border:1px solid ' + (on ? '#2456E6' : '#FFFFFF') + ';box-shadow:0 6px 16px rgba(18,48,166,.08)">' + f + '</button>';
+    }).join('');
+    return '<div class="scr" style="background:' + LIGHT + '"><div class="noscroll" style="position:absolute;inset:0;overflow-y:auto">' +
+      '<h1 style="margin:60px 0 0 20px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Machines</h1>' +
+      '<label style="position:relative;margin:16px 14px 0;height:52px;padding:0 19px;border-radius:999px;display:flex;align-items:center;gap:10px;' + GL + '">' +
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B2033" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 20 20"></path></svg>' +
+      '<span class="sr">Search machines</span><input id="search" type="search" value="' + esc(S.q) + '" placeholder="Machine or muscle" style="flex:1;min-width:0;height:44px;border:0;outline:none;background:transparent;font:inherit;font-size:17px;color:#0F1220"></label>' +
+      '<div role="group" aria-label="Filter by muscle" class="noscroll" style="margin-top:16px;display:flex;gap:8px;overflow-x:auto;padding:0 14px">' + chips + '</div>' +
+      '<div id="grid" style="margin:16px 14px 0;padding-bottom:110px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">' + machineGrid() + '</div>' +
+      '</div>' + tabBar('machines') + '</div>';
+  };
+
+  screens.tutorial = function () {
+    var fin = S.pose === 'finish';
+    var step = function (n, t, d) {
+      return '<li style="display:flex;gap:14px"><span style="width:34px;height:34px;flex:none;border-radius:50%;background:#E3EBFD;color:#2456E6;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center">' + n + '</span><span><span style="display:block;margin-top:4px;font-size:17px;line-height:23px;font-weight:600">' + t + '</span><span style="display:block;margin-top:2px;font-size:16px;line-height:23px;color:#3B4258">' + d + '</span></span></li>';
+    };
+    var card = function (title, steps) {
+      return '<section style="flex:none;padding:22px 20px 24px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06)"><h2 style="font-size:21px;line-height:25px;font-weight:700">' + title + '</h2><ol style="list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:18px">' + steps + '</ol></section>';
+    };
+    var seg = function (act, label, on) {
+      return '<button type="button" data-act="' + act + '" aria-pressed="' + on + '" class="tap" style="flex:1;height:46px;border:0;border-radius:999px;font-size:16px;font-weight:600;color:#0F1220;background:' + (on ? '#FFFFFF' : 'transparent') + ';box-shadow:' + (on ? '0 4px 12px rgba(18,48,166,.14)' : 'none') + '">' + label + '</button>';
+    };
+    return '<div class="scr noscroll" style="overflow-y:auto;background:#F3F6FD"><div style="position:relative;height:1610px;background:linear-gradient(180deg,#DDF0FC 0%,#E3EEFC 40%,#F3F6FD 100%)">' +
+      '<img src="' + IMG + (fin ? 'lat-finish-cut.webp' : 'lat-start-cut.webp') + '" alt="Lat pulldown, ' + (fin ? 'finish: bar pulled to the upper chest' : 'start: arms straight up holding the bar') + '" class="pose" style="position:absolute;left:0;top:34px;width:390px;height:390px">' +
+      roundBtn('#machines', 'Back to machines', icon('M14.5 5.5 8 12l6.5 6.5', '#0F1220', 22, 2.2), 16) +
+      '<button type="button" data-act="save" aria-pressed="' + S.saved + '" aria-label="Save machine" class="tap" style="position:absolute;left:326px;top:56px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;' + GL + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="' + (S.saved ? '#0F1220' : 'none') + '" stroke="#0F1220" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"></path></svg></button>' +
+      '<div role="group" aria-label="Position" style="position:absolute;left:60px;top:392px;width:270px;height:56px;padding:5px;border-radius:999px;display:flex;z-index:2;' + GL + 'background:rgba(255,255,255,.55)">' + seg('start', 'Start', !fin) + seg('finish', 'Finish', fin) + '</div>' +
+      '<div style="position:absolute;left:0;top:466px;width:390px;height:1144px;padding:28px 14px 0;border-radius:36px 36px 0 0;background:#F3F6FD;box-shadow:0 -10px 30px rgba(18,48,166,.06);display:flex;flex-direction:column;gap:22px">' +
+      '<div style="padding:0 6px"><h1 style="font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Lat pulldown</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">Beginner friendly. Builds a wider back.</p></div>' +
+      '<div style="position:relative;height:148px;flex:none;border-radius:34px;overflow:hidden;background:' + BLUE + '"><img src="' + IMG + 'body-back-cut.webp" alt="Back muscles worked: lats and upper back in red" style="position:absolute;left:14px;top:14px;width:121px;height:318px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">' +
+      '<div style="position:absolute;left:152px;top:38px;width:194px;color:#FFFFFF"><div style="font-size:18px;line-height:24px;font-weight:700">Lats and upper back</div><div style="margin-top:4px;font-size:16px;line-height:22px;color:rgba(255,255,255,.92)">Biceps and rear shoulders help</div></div></div>' +
+      card('Set up the machine', step(1, 'Set the thigh pad', 'It should hold your legs snugly.') + step(2, 'Pick a light weight first', 'Do one easy set of 12.') + step(3, 'Grip the bar', 'Palms forward, hands wide.')) +
+      card('Do the movement', step(1, 'Pull to your upper chest', 'Drive your elbows down and back.') + step(2, 'Squeeze for one second', 'Chest up, shoulders low.') + step(3, 'Return slowly', 'Take about three seconds.')) +
+      '<section style="flex:none;padding:20px;border-radius:34px;background:#FFE8A3"><h2 style="font-size:17px;line-height:21px;font-weight:700">Common mistake</h2><p style="margin-top:4px;font-size:17px;line-height:23px">Leaning far back and swinging. If you need to swing, lower the weight.</p></section>' +
+      '<a href="#today" class="tap" style="height:56px;flex:none;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.25)">Add to today</a>' +
+      '<p style="text-align:center;font-size:14px;line-height:20px;color:#4A5270">Exercise data by RepDB (repdb.co)</p></div></div></div>';
+  };
+
+  function clock() { var m = Math.floor(S.rem / 60), s = S.rem % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+  function ringOffset() { return (251.3 * (1 - S.rem / Math.max(S.total, S.rem, 1))).toFixed(1); }
+  screens.workout = function () {
+    var cur = S.done.indexOf(false), reps = ['12 reps', '11 reps', '8-12 reps', '8-12 reps'];
+    var rows = S.done.map(function (d, i) {
+      var c = i === cur;
+      return '<div style="height:60px;padding:0 8px 0 22px;border-radius:999px;display:flex;align-items:center;background:' + (c ? '#FFFFFF' : 'rgba(255,255,255,.6)') + ';border:' + (c ? '2px solid #2456E6' : '1px solid rgba(255,255,255,.95)') + ';backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 6px 18px rgba(18,48,166,.06)">' +
+        '<span style="width:36px;font-size:17px;font-weight:600;color:#3B4258">' + (i + 1) + '</span><span style="width:125px;font-size:19px;font-weight:700">40 kg</span><span style="flex:1;font-size:17px;color:#1B2033">' + reps[i] + '</span>' +
+        '<button type="button" data-act="set" data-arg="' + i + '" aria-pressed="' + d + '" aria-label="Set ' + (i + 1) + (d ? ' done' : ' not done') + '" class="tap" style="width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (d ? '#2456E6' : '#FFFFFF') + ';border:2px solid ' + (d ? '#2456E6' : (c ? '#2456E6' : '#8A93AE')) + '">' + icon('M5 12.5l4.5 4.5L19 7.5', d ? '#FFFFFF' : 'transparent', 21, 2.6) + '</button></div>';
+    }).join('');
+    return '<div class="scr" style="background:linear-gradient(180deg,#DDF0FC 0%,#E4EEFD 45%,#C9D8F8 100%)">' +
+      '<img src="' + IMG + 'chest-press-cut.webp" alt="Chest press machine, start position" style="position:absolute;left:35px;top:40px;width:320px;height:320px">' +
+      roundBtn('#today', 'Close workout', icon('M6 6l12 12M18 6 6 18', '#0F1220', 22, 2.3), 16) +
+      '<a href="#tutorial" class="tap" style="position:absolute;left:281px;top:56px;width:93px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:#0F1220;text-decoration:none;' + GL + '">How to</a>' +
+      '<div style="position:absolute;left:14px;top:370px;width:362px"><div style="height:40px;display:flex;align-items:flex-start;justify-content:space-between;padding:0 6px"><h1 style="font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.02em">Chest press</h1><span style="margin-top:11px;font-size:15px;color:#3B4258">1 of 6</span></div>' +
+      '<div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">' + rows + '</div></div>' +
+      '<div role="timer" aria-label="Rest timer" style="position:absolute;left:14px;top:700px;width:362px;height:122px;padding:0 14px;border-radius:42px;display:flex;align-items:center;background:#FFC21A;box-shadow:0 14px 34px rgba(160,110,0,.28)">' +
+      '<svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="40" fill="none" stroke="#FFF0C2" stroke-width="9"></circle><circle id="ring" class="ring" cx="46" cy="46" r="40" fill="none" stroke="#0F1220" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="' + ringOffset() + '" transform="rotate(-90 46 46)"></circle></svg>' +
+      '<div style="margin-left:14px;width:76px"><div id="clock" style="font-size:36px;line-height:42px;font-weight:800;letter-spacing:-.02em">' + clock() + '</div><div id="restLabel" style="font-size:15px;line-height:19px;font-weight:700">' + (S.rem > 0 ? 'Rest' : 'Go') + '</div></div>' +
+      '<button type="button" data-act="add30" aria-label="Add 30 seconds" class="tap" style="margin-left:12px;width:56px;height:56px;border:0;border-radius:50%;font-size:16px;font-weight:700;color:#0F1220;background:rgba(255,255,255,.6)">+30</button>' +
+      '<button type="button" data-act="skip" class="tap" style="margin-left:12px;width:68px;height:56px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;background:#0F1220">Skip</button></div></div>';
+  };
+
+  function bubble(text, me, extra) {
+    return '<p style="align-self:' + (me ? 'flex-end' : 'flex-start') + ';max-width:' + (me ? 280 : 300) + 'px;padding:12px 18px;border-radius:' + (me ? '26px 26px 8px 26px' : '26px 26px 26px 8px') + ';background:' + (me ? '#2456E6' : '#FFFFFF') + ';color:' + (me ? '#FFFFFF' : '#0F1220') + ';font-size:17px;line-height:24px;' + (me ? '' : 'box-shadow:0 6px 18px rgba(18,48,166,.06);') + (extra || '') + '">' + esc(text) + '</p>';
+  }
+  screens.coach = function () {
+    return '<div class="scr" style="background:' + LIGHT + '"><div id="chat" class="noscroll" style="position:absolute;left:0;top:0;width:390px;height:674px;overflow-y:auto;padding:60px 14px 16px;display:flex;flex-direction:column;gap:12px">' +
+      '<h1 style="margin-left:6px;min-height:43px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Coach</h1>' +
+      bubble('The lat pulldown is always busy. What else can I do?', true) + bubble('Use the seated row. It trains the same back muscles.', false) +
+      '<div style="position:relative;width:300px;height:252px;flex:none;border-radius:34px;overflow:hidden;background:linear-gradient(180deg,#DDF0FC 0%,#CFE3FA 100%)"><img src="' + IMG + 'seated-row-cut.webp" alt="Seated row machine" style="position:absolute;left:25px;top:-8px;width:250px;height:250px">' +
+      '<div style="position:absolute;left:8px;top:182px;width:284px;height:62px;padding:0 8px 0 19px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;' + GL + '"><span style="font-size:17px;font-weight:700">Seated row</span><a href="#workout" class="tap" style="width:101px;height:46px;font-size:16px;' + RED + '">Swap in</a></div></div>' +
+      bubble('Do it, thanks.', true) + bubble('Done. Keep 4 sets of 8-12.', false) +
+      S.extra.map(function (m) { return bubble(m.t, m.me); }).join('') + '</div>' +
+      '<form id="ask" style="position:absolute;left:14px;top:684px;width:362px;height:60px;padding:0 6px 0 21px;border-radius:999px;display:flex;align-items:center;gap:8px;' + GL + '">' +
+      '<label style="flex:1;min-width:0;display:flex"><span class="sr">Message your coach</span><input id="draft" type="text" autocomplete="off" placeholder="Ask your coach" style="flex:1;min-width:0;height:44px;border:0;outline:none;background:transparent;font:inherit;font-size:17px;color:#0F1220"></label>' +
+      '<button type="submit" aria-label="Send" class="tap" style="width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#D92316">' + icon('M12 19V5M6 11l6-6 6 6', '#FFFFFF', 22, 2.4) + '</button></form>' +
+      tabBar('coach') + '</div>';
+  };
+
+  screens.progress = function () {
+    var bars = [['Chest', 10, '#D92316'], ['Lats', 9, '#D92316'], ['Quads', 7, '#2456E6'], ['Triceps', 7, '#2456E6']].map(function (b) {
+      return '<div style="height:20px;display:flex;align-items:center;gap:10px"><span style="width:66px;font-size:16px">' + b[0] + '</span><span style="width:212px;height:16px;border-radius:999px;background:#E3EBFD;overflow:hidden"><span class="bar" style="display:block;height:16px;border-radius:999px;width:' + Math.round(212 * b[1] / 10) + 'px;background:' + b[2] + '"></span></span><span style="width:24px;text-align:right;font-size:16px;font-weight:700">' + b[1] + '</span></div>';
+    }).join('');
+    var tile = function (n, l) { return '<div style="height:77px;padding:14px 16px;border-radius:28px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06)"><div style="font-size:24px;line-height:29px;font-weight:800">' + n + '</div><div style="font-size:15px;line-height:19px;color:#3B4258">' + l + '</div></div>'; };
+    var curve = 'M23 129 C45 125 55 104 76 101 C98 98 108 80 126 79 C150 77 185 80 206 76 C228 72 236 53 256 51 C285 48 300 34 318 24';
+    return '<div class="scr" style="background:' + LIGHT + '"><h1 style="position:absolute;left:20px;top:60px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Progress</h1>' +
+      '<section aria-label="Chest press progress" style="position:absolute;left:14px;top:113px;width:362px;height:298px;border-radius:42px;overflow:hidden;background:' + BLUE + ';box-shadow:0 18px 40px rgba(18,48,166,.25);color:#FFFFFF">' +
+      '<div style="position:absolute;left:22px;top:22px"><h2 style="font-size:38px;line-height:45px;font-weight:800;letter-spacing:-.02em">+10 kg</h2><p style="margin-top:2px;font-size:17px;line-height:23px;color:rgba(255,255,255,.92)">Chest press since September</p></div>' +
+      '<span style="position:absolute;right:22px;top:22px;font-size:18px;line-height:24px;font-weight:700">40 kg</span>' +
+      '<svg width="342" height="160" viewBox="0 0 342 160" role="img" aria-label="Chest press weight rose from 30 kg on September 28 to 40 kg on December 7" style="position:absolute;left:10px;top:98px"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".32"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity=".06"></stop></linearGradient></defs>' +
+      '<path d="' + curve + ' L318 160 L23 160 Z" fill="url(#area)"></path><path class="line" d="' + curve + '" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round"></path><circle cx="318" cy="24" r="9" fill="#FFC21A" stroke="#FFFFFF" stroke-width="3"></circle></svg>' +
+      '<div style="position:absolute;left:10px;top:264px;width:342px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));text-align:center;font-size:13px;line-height:16px;font-weight:500;color:rgba(255,255,255,.92)"><span>Sep 28</span><span>Oct 12</span><span>Oct 26</span><span>Nov 9</span><span>Nov 23</span><span>Dec 7</span></div></section>' +
+      '<div style="position:absolute;left:14px;top:425px;width:362px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">' + tile('38', 'workouts') + tile('4', 'this week') + tile('-2 kg', 'weight') + '</div>' +
+      '<section style="position:absolute;left:14px;top:516px;width:362px;padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06)"><h2 style="font-size:21px;line-height:25px;font-weight:700">Sets this week</h2><div style="margin-top:14px;display:flex;flex-direction:column;gap:14px">' + bars + '</div><p style="margin-top:14px;font-size:13px;line-height:19px;color:#4A5270">Example data</p></section>' +
+      tabBar('progress') + '</div>';
+  };
+
+  var TITLES = { goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Machines', tutorial: 'Lat pulldown', workout: 'Workout', coach: 'Coach', progress: 'Progress' };
+  var phone = document.getElementById('phone');
+  var current = null;
+  function render(animate) {
+    var name = (location.hash || '#goal').slice(1);
+    if (!screens[name]) name = 'goal';
+    var keepScroll = !animate && phone.firstElementChild ? (phone.querySelector('.scr.noscroll, .scr > .noscroll') || {}).scrollTop : 0;
+    phone.innerHTML = screens[name]();
+    var root = phone.firstElementChild;
+    if (animate) root.classList.add('enter');
+    else {
+      var sc = phone.querySelector('.scr.noscroll, .scr > .noscroll');
+      if (sc && keepScroll) sc.scrollTop = keepScroll;
+    }
+    document.title = 'EasyFit: ' + TITLES[name];
+    current = name;
+    if (name === 'coach' && animate === 'chat') { var c = document.getElementById('chat'); c.scrollTop = c.scrollHeight; }
+  }
+  var actions = {
+    goal: function (a) { S.goal = a; },
+    muscleView: function () { S.mode = 'muscle'; },
+    skinView: function () { S.mode = 'skin'; },
+    muscle: function (a) { S.sel[a] = !S.sel[a]; },
+    filter: function (a) { S.filter = a; },
+    start: function () { S.pose = 'start'; },
+    finish: function () { S.pose = 'finish'; },
+    save: function () { S.saved = !S.saved; },
+    set: function (a) { var i = +a; var was = S.done[i]; S.done[i] = !was; if (!was) { S.rem = 90; S.total = 90; } },
+    add30: function () { S.rem += 30; S.total = Math.max(S.total, S.rem); },
+    skip: function () { S.rem = 0; }
+  };
+  phone.addEventListener('click', function (e) {
+    var el = e.target.closest('[data-act]');
+    if (!el) return;
+    actions[el.dataset.act](el.dataset.arg);
+    render(false);
+  });
+  phone.addEventListener('input', function (e) {
+    if (e.target.id === 'search') { S.q = e.target.value; document.getElementById('grid').innerHTML = machineGrid(); }
+  });
+  phone.addEventListener('submit', function (e) {
+    if (e.target.id !== 'ask') return;
+    e.preventDefault();
+    var t = document.getElementById('draft').value.trim();
+    if (!t) return;
+    S.extra.push({ t: t, me: true }, { t: 'Got it. I will update today’s plan.', me: false });
+    render('chat');
+  });
+  window.addEventListener('hashchange', function () { render(true); });
+  setInterval(function () {
+    if (S.rem <= 0) return;
+    S.rem -= 1;
+    if (current !== 'workout') return;
+    var c = document.getElementById('clock'), r = document.getElementById('ring'), l = document.getElementById('restLabel');
+    if (c) c.textContent = clock();
+    if (r) r.setAttribute('stroke-dashoffset', ringOffset());
+    if (l) l.textContent = S.rem > 0 ? 'Rest' : 'Go';
+  }, 1000);
+  function fit() {
+    var small = window.innerWidth <= 500;
+    var s = small ? Math.min(window.innerWidth / 390, window.innerHeight / 844) : Math.min(1, (window.innerHeight - 32) / 844, (window.innerWidth - 32) / 390);
+    phone.style.transform = 'scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+  render(true);
+})();
+</script>
+</body>
+</html>
