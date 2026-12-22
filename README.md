@@ -40,6 +40,26 @@ Import this repo in Vercel as a new project. Use the "Other" framework preset wi
 command and no output folder: Vercel serves `index.html` as it is, and `api/coach.js` runs as a
 server function.
 
+## Login (Supabase, free)
+
+EasyFit opens on a login page, like ADHD Planner: "I'm new" or "I have an account", email and
+password, "Forgot my password" with a code sent by email, and "Continue without an account".
+Log out is on the Schedule screen.
+
+To turn accounts on, use a separate Supabase project (not the ADHD Planner one):
+
+1. Make a free project at https://supabase.com.
+2. In Supabase, open Authentication, then Sign In / Providers, then Email. Turn off "Confirm email"
+   so people are logged in right away.
+3. For "Forgot my password", open Authentication, then Emails, then "Reset password", and put
+   `{{ .Token }}` in the email so it sends a code instead of only a link.
+4. In Vercel, add `SUPABASE_URL` (Project URL) and `SUPABASE_ANON_KEY` (anon public key) from
+   Supabase's Project Settings, then API. Redeploy.
+
+When these are set, only logged-in people can use the AI coach, so strangers can't use up the
+free Groq quota. Until then, the login page says accounts aren't set up yet, and
+"Continue without an account" still works.
+
 ## AI coach (Groq, free)
 
 The coach answers through Groq's free tier. To turn it on:

@@ -260,7 +260,8 @@ h1,h2,p{margin:0}
   screens.coach = function () {
     var msgs = S.chat.map(function (m, i) {
       var live = S.typing && i === S.chat.length - 1;
-      return bubble(m.content || '…', m.role === 'user', m.error ? 'background:#FFE8A3;' : '', live ? 'live' : '') + (m.swap ? swapCard(m.swap) : '');
+      return bubble(m.content || '…', m.role === 'user', m.error ? 'background:#FFE8A3;' : '', live ? 'live' : '') + (m.swap ? swapCard(m.swap) : '') +
+        (m.login ? '<button type="button" data-act="toLogin" class="tap" style="align-self:flex-start;width:160px;height:48px;flex:none;font-size:16px;' + RED + '">Log in</button>' : '');
     }).join('');
     var chips = S.chat.length ? '' : '<div style="display:flex;flex-wrap:wrap;gap:8px">' + SUGGEST.map(function (q) {
       return '<button type="button" data-act="ask" data-arg="' + q + '" class="tap" style="min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid #FFFFFF;background:rgba(255,255,255,.7);font-size:15px;font-weight:600;color:#2456E6;text-align:left">' + q + '</button>';
@@ -294,7 +295,12 @@ h1,h2,p{margin:0}
     S.chat.push(reply);
     S.typing = true;
     render('chat');
-    fetch('api/coach', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-12), context: coachContext() }) })
+    freshToken()
+      .then(function (token) {
+        var h = { 'content-type': 'application/json' };
+        if (token) h.authorization = 'Bearer ' + token;
+        return fetch('api/coach', { method: 'POST', headers: h, body: JSON.stringify({ messages: history.slice(-12), context: coachContext() }) });
+      })
       .then(function (r) {
         if (!r.ok) return r.json().catch(function () { return {}; }).then(function (e) { throw new Error(e.error || 'failed'); });
         var rd = r.body.getReader(), dec = new TextDecoder(), full = '';
@@ -321,7 +327,9 @@ h1,h2,p{margin:0}
       .catch(function (err) {
         var code = err && err.message;
         reply.error = true;
-        reply.content = code === 'not_set_up' ? 'The coach is not set up yet. Add GROQ_API_KEY in Vercel, then try again.'
+        if (code === 'not_logged_in') reply.login = true;
+        reply.content = code === 'not_logged_in' ? 'Log in or make a free account to talk to your coach.'
+          : code === 'not_set_up' ? 'The coach is not set up yet. Add GROQ_API_KEY in Vercel, then try again.'
           : (code === 'busy' || code === 'rate_limit') ? 'The coach is busy right now. Try again in a minute.'
           : 'I could not reach the coach. Check your internet and try again.';
       })
@@ -415,6 +423,8 @@ h1,h2,p{margin:0}
       '<button type="button" role="switch" aria-checked="' + on + '" aria-labelledby="notifyLabel" data-act="notify" class="tap" style="width:56px;height:34px;flex:none;border:0;border-radius:999px;padding:3px;display:flex;justify-content:' + (on ? 'flex-end' : 'flex-start') + ';background:' + (on ? '#2456E6' : '#C9D2EA') + '"><span style="width:28px;height:28px;border-radius:50%;background:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.2)"></span></button></section>' +
       '<button type="button" data-act="ics" class="tap" style="height:56px;flex:none;gap:10px;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.25)">' + icon('M5 5.5h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1zM4 10h16M8.5 3.5v4M15.5 3.5v4', '#FFFFFF', 20, 2.2) + 'Add to my calendar</button>' +
       '<p style="text-align:center;font-size:15px;line-height:21px;color:#3B4258">' + esc(MSG.cal || 'Your calendar reminds you ' + leadText() + ' each workout, even when EasyFit is closed.') + '</p>' +
+      '<section style="' + card + 'display:flex;align-items:center;gap:14px"><div style="flex:1;min-width:0"><h2 style="font-size:17px;line-height:22px;font-weight:700">Account</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (AUTH.session ? esc(AUTH.session.email) : 'Not logged in') + '</p></div>' +
+      '<button type="button" data-act="' + (AUTH.session ? 'logout' : 'toLogin') + '" class="tap" style="height:44px;flex:none;padding:0 18px;border:0;border-radius:999px;background:#EEF2FD;font-size:16px;font-weight:700;color:#2456E6">' + (AUTH.session ? 'Log out' : 'Log in') + '</button></section>' +
       '</div></div>';
   };
 
@@ -466,12 +476,166 @@ h1,h2,p{margin:0}
     else try { new Notification(title, opts); } catch (e) {}
   }
 
-  var TITLES = { goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Machines', tutorial: 'Lat pulldown', workout: 'Workout', coach: 'Coach', progress: 'Progress', schedule: 'Schedule' };
+  // ---- Accounts: email and password through Supabase's web API (no library), like ADHD Planner ----
+  // The Supabase address and public key come from /api/config (set in Vercel), so nothing is in git.
+  var AUTH = (function () { try { return JSON.parse(localStorage.getItem('easyfit-auth')) || {}; } catch (e) { return {}; } })();
+  function saveAuth() { try { localStorage.setItem('easyfit-auth', JSON.stringify(AUTH)); } catch (e) {} }
+  var MIN_PASSWORD = 6;
+  function freshL() { return { mode: AUTH.hadAccount ? 'have' : 'new', email: (AUTH.session && AUTH.session.email) || AUTH.lastEmail || '', password: '', show: false, busy: false, msg: '', forgot: false, sent: false, code: '', newPw: '', codeOk: false }; }
+  var L = freshL();
+  var CFG = null;
+  function looksLikeEmail(t) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.trim()); }
+  function needsLogin() { return !AUTH.session && !AUTH.localOnly; }
+  function config() {
+    if (CFG) return Promise.resolve(CFG);
+    return fetch('api/config', { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .catch(function () { return {}; })
+      .then(function (c) { if (c && c.url && c.anon) CFG = c; return CFG; });
+  }
+  /** Call Supabase Auth. Rejects with { code } so the message can stay gentle. */
+  function sb(path, body, token, method) {
+    return config().then(function (c) {
+      if (!c) throw { code: 'not_set_up' };
+      var h = { apikey: c.anon, 'content-type': 'application/json' };
+      if (token) h.authorization = 'Bearer ' + token;
+      return fetch(c.url.replace(/\/$/, '') + '/auth/v1/' + path, { method: method || 'POST', headers: h, body: body ? JSON.stringify(body) : undefined })
+        .catch(function () { throw { code: 'offline' }; })
+        .then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            if (!r.ok) throw { code: d.error_code || d.error || '', status: r.status };
+            return d;
+          });
+        });
+    });
+  }
+  /** What to say when an account step did not work. Never blames the person. */
+  function gentle(e) {
+    switch (e && e.code) {
+      case 'invalid_credentials': case 'invalid_grant': return 'That email and password don’t match. Check both, or tap “I’m new” if you don’t have an account yet.';
+      case 'user_already_exists': case 'email_exists': return 'You already have an account with this email. Type its password to log in.';
+      case 'weak_password': return 'Let’s make the password a little longer: ' + MIN_PASSWORD + ' characters or more.';
+      case 'email_address_invalid': case 'validation_failed': return 'This email doesn’t seem to work. Could you check the spelling?';
+      case 'email_not_confirmed': return 'This account still needs to be confirmed. Check your email for a link.';
+      case 'otp_expired': return 'That code didn’t work, or it is too old. Check it, or send a new one.';
+      case 'email_address_not_authorized': return 'EasyFit can’t send emails yet. Ask the app owner to turn on email in Supabase.';
+      case 'over_request_rate_limit': case 'over_email_send_rate_limit': return 'Lots of tries just now. Take a short break, then try again.';
+      case 'not_set_up': return 'Accounts aren’t set up in this version yet. You can continue without an account.';
+      case 'offline': return 'I can’t reach the internet right now. Try again in a moment?';
+    }
+    return 'Hmm, that didn’t work. Try again in a moment?';
+  }
+  /** Keep a login from Supabase. False when there was no login in the answer. */
+  function keep(d) {
+    if (!d || !d.access_token) return false;
+    var email = (d.user && d.user.email) || L.email.trim();
+    AUTH.session = { access: d.access_token, refresh: d.refresh_token, exp: Date.now() + (d.expires_in || 3600) * 1000, email: email };
+    AUTH.localOnly = false; AUTH.hadAccount = true; AUTH.lastEmail = email; saveAuth();
+    return true;
+  }
+  /** A login token that is still good (renewed when it is about to run out), or null. */
+  function freshToken() {
+    var s0 = AUTH.session;
+    if (!s0) return Promise.resolve(null);
+    if (Date.now() < s0.exp - 60000) return Promise.resolve(s0.access);
+    return sb('token?grant_type=refresh_token', { refresh_token: s0.refresh })
+      .then(function (d) { return keep(d) ? AUTH.session.access : null; })
+      .catch(function (e) { if (e && e.status >= 400 && e.status < 500) { AUTH.session = null; saveAuth(); } return null; });
+  }
+  function authStop(msg) { L.busy = false; L.msg = msg || ''; if (current === 'login') render(false); }
+  function submitAuth() {
+    if (L.busy) return;
+    if (!looksLikeEmail(L.email)) return authStop('Type your email first, like name@example.com.');
+    if (!L.password) return authStop('Now type your password.');
+    if (L.mode === 'new' && L.password.length < MIN_PASSWORD) return authStop('Let’s make the password a little longer: ' + MIN_PASSWORD + ' characters or more.');
+    L.busy = true; L.msg = ''; render(false);
+    var creds = { email: L.email.trim(), password: L.password }, isNew = L.mode === 'new';
+    var logIn = function () { return sb('token?grant_type=password', creds).then(keep); };
+    var job = !isNew ? logIn() : sb('signup', creds)
+      .then(function (d) { if (!keep(d)) throw { code: 'email_not_confirmed' }; })
+      .catch(function (e) {
+        if (e.code !== 'user_already_exists' && e.code !== 'email_exists') throw e;
+        // Same email and the right password: they just want to get in.
+        return logIn().catch(function () { L.mode = 'have'; L.password = ''; throw e; });
+      });
+    job.then(function () { L = freshL(); location.hash = isNew ? '#goal' : '#today'; }, function (e) { authStop(gentle(e)); });
+  }
+  function sendCode() {
+    if (L.busy) return;
+    if (!looksLikeEmail(L.email)) return authStop('Type your email first, like name@example.com.');
+    L.busy = true; L.msg = ''; render(false);
+    sb('recover', { email: L.email.trim() }).then(function () { L.sent = true; L.code = ''; authStop(''); }, function (e) { authStop(gentle(e)); });
+  }
+  function saveNewPassword() {
+    if (L.busy) return;
+    if (!L.codeOk && L.code.length < 6) return authStop('Type the code from the email first.');
+    if (L.newPw.length < MIN_PASSWORD) return authStop('Let’s make the password a little longer: ' + MIN_PASSWORD + ' characters or more.');
+    L.busy = true; L.msg = ''; render(false);
+    // The code works only once: after it, only the password still has to be saved.
+    var check = L.codeOk ? Promise.resolve() : sb('verify', { type: 'recovery', email: L.email.trim(), token: L.code }).then(function (d) { keep(d); L.codeOk = true; });
+    check
+      .then(function () { return sb('user', { password: L.newPw }, AUTH.session && AUTH.session.access, 'PUT').catch(function (e) { if (e.code !== 'same_password') throw e; }); })
+      .then(function () { L = freshL(); location.hash = '#today'; }, function (e) { authStop(gentle(e)); });
+  }
+  function logOut() {
+    var t = AUTH.session && AUTH.session.access;
+    if (t) sb('logout', null, t).catch(function () {});
+    AUTH.session = null; AUTH.localOnly = false; saveAuth();
+    L = freshL(); location.hash = '#login';
+  }
+
+  screens.login = function () {
+    var field = 'width:100%;height:56px;padding:0 22px;border-radius:999px;font:inherit;font-size:17px;color:#0F1220;outline:none;' + GL;
+    var ghost = 'width:100%;height:56px;flex:none;border-radius:999px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.16);font-size:17px;font-weight:700;color:#FFFFFF;';
+    var link = 'min-height:44px;align-self:center;padding:0 12px;border:0;background:none;font-size:16px;font-weight:600;color:#FFFFFF;text-decoration:underline;text-underline-offset:3px;';
+    var main = 'width:100%;height:56px;flex:none;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(90,0,0,.3);' + (L.busy ? 'opacity:.75;' : '');
+    var msg = '<p id="authMsg" role="status" style="' + (L.msg ? '' : 'display:none;') + 'padding:12px 16px;border-radius:22px;background:rgba(255,255,255,.92);font-size:15px;line-height:21px;font-weight:600;color:#0F1220;text-align:center">' + esc(L.msg) + '</p>';
+    var sub = L.forgot ? 'It happens to everyone. Let’s get you back in.' : L.mode === 'new' ? 'Make a free account, so your plan and your coach follow you on every phone.' : 'Welcome back. Log in to see your plan.';
+    var emailIn = '<label style="display:block"><span class="sr">Your email</span><input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Your email" value="' + esc(L.email) + '" style="' + field + '"></label>';
+    var body;
+    if (!L.forgot) {
+      var tabs = [['new', 'I’m new'], ['have', 'I have an account']].map(function (t) {
+        var on = L.mode === t[0];
+        return '<button type="button" role="tab" aria-selected="' + on + '" data-act="authMode" data-arg="' + t[0] + '" class="tap" style="flex:1;height:46px;border:0;border-radius:999px;font-size:16px;font-weight:' + (on ? 700 : 600) + ';background:' + (on ? '#FFFFFF' : 'transparent') + ';color:' + (on ? '#0F1220' : '#FFFFFF') + ';box-shadow:' + (on ? '0 4px 12px rgba(10,30,120,.2)' : 'none') + '">' + t[1] + '</button>';
+      }).join('');
+      body = '<div role="tablist" aria-label="Account" style="height:56px;padding:5px;border-radius:999px;display:flex;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.38)">' + tabs + '</div>' +
+        '<form id="auth" novalidate style="display:flex;flex-direction:column;gap:12px">' + emailIn +
+        '<div style="position:relative"><label style="display:block"><span class="sr">Password</span><input id="pw" type="' + (L.show ? 'text' : 'password') + '" autocomplete="' + (L.mode === 'new' ? 'new-password' : 'current-password') + '" autocapitalize="none" spellcheck="false" maxlength="72" placeholder="' + (L.mode === 'new' ? 'Password (' + MIN_PASSWORD + '+ characters)' : 'Your password') + '" value="' + esc(L.password) + '" style="' + field + 'padding-right:60px"></label>' +
+        '<button type="button" data-act="eye" aria-label="' + (L.show ? 'Hide password' : 'Show password') + '" class="tap" style="position:absolute;right:6px;top:6px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;display:flex;align-items:center;justify-content:center">' +
+        icon(L.show ? 'M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.4-2.6 3.7M6.6 6.6C4.6 7.9 3.1 9.9 2 12c1 2.5 5 7 10 7 1.8 0 3.4-.6 4.8-1.4M9.9 9.9a3 3 0 0 0 4.2 4.2' : 'M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', '#3B4258', 22, 2) + '</button></div>' +
+        msg +
+        '<button type="submit" class="tap" style="' + main + '"' + (L.busy ? ' aria-busy="true"' : '') + '>' + (L.mode === 'new' ? (L.busy ? 'Creating…' : 'Create my account') : (L.busy ? 'Logging in…' : 'Log in')) + '</button></form>' +
+        (L.mode === 'have' ? '<button type="button" data-act="forgot" class="tap" style="' + link + '">Forgot my password</button>' : '');
+    } else {
+      body = '<form id="reset" novalidate style="display:flex;flex-direction:column;gap:12px">' +
+        (!L.sent ? emailIn + msg + '<button type="submit" class="tap" style="' + main + '">' + (L.busy ? 'Sending…' : 'Email me a code') + '</button>'
+          : (!L.codeOk ? '<p style="font-size:16px;line-height:22px;color:#FFFFFF;text-align:center">If ' + esc(L.email.trim()) + ' has an account, a code is on its way. Look in spam too.</p>' +
+              '<label style="display:block"><span class="sr">Code from the email</span><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email" value="' + esc(L.code) + '" style="' + field + 'letter-spacing:.08em"></label>' : '') +
+            '<label style="display:block"><span class="sr">New password</span><input id="npw" type="password" autocomplete="new-password" autocapitalize="none" maxlength="72" placeholder="New password (' + MIN_PASSWORD + '+ characters)" value="' + esc(L.newPw) + '" style="' + field + '"></label>' +
+            msg + '<button type="submit" class="tap" style="' + main + '">' + (L.busy ? 'Saving…' : 'Save and log in') + '</button>' +
+            (!L.codeOk ? '<button type="button" data-act="resend" class="tap" style="' + ghost + '">Send it again</button>' : '')) +
+        '<button type="button" data-act="backToLogin" class="tap" style="' + ghost + '">Back to log in</button></form>';
+    }
+    return '<div class="scr noscroll" style="overflow-y:auto;background:' + BLUE + ';color:#FFFFFF">' + rings(-35, 40, 460, 300) +
+      '<div style="position:relative;min-height:100%;padding:64px 24px 36px;display:flex;flex-direction:column;justify-content:center;gap:14px">' +
+      '<div style="align-self:center;width:132px;height:132px;flex:none;border-radius:34px;padding:6px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.7);box-shadow:0 0 60px rgba(255,255,255,.35),0 18px 40px rgba(6,19,79,.35)">' +
+      '<img src="icons/icon-512.png?v=2" alt="" width="118" height="118" style="display:block;width:118px;height:118px;border-radius:28px"></div>' +
+      '<h1 style="margin-top:8px;font-size:34px;line-height:40px;font-weight:800;letter-spacing:-.02em;text-align:center">Welcome to EasyFit</h1>' +
+      '<p style="align-self:center;max-width:310px;font-size:17px;line-height:24px;color:rgba(255,255,255,.92);text-align:center">' + sub + '</p>' +
+      '<div style="margin-top:10px;display:flex;flex-direction:column;gap:12px">' + body + '</div>' +
+      '<button type="button" data-act="skipLogin" class="tap" style="' + link + 'margin-top:4px">Continue without an account</button>' +
+      '</div></div>';
+  };
+
+  var TITLES = { login: 'Log in', goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Machines', tutorial: 'Lat pulldown', workout: 'Workout', coach: 'Coach', progress: 'Progress', schedule: 'Schedule' };
   var phone = document.getElementById('phone');
   var current = null;
   function render(animate) {
     var name = (location.hash || '#goal').slice(1);
     if (!screens[name]) name = 'goal';
+    // Nobody logged in yet: the login page comes first. (The reset code logs you in: stay until the new password is saved.)
+    if (name !== 'login' && needsLogin()) { name = 'login'; history.replaceState(null, '', '#login'); }
+    else if (name === 'login' && AUTH.session && !L.forgot) { name = 'today'; history.replaceState(null, '', '#today'); }
     var keepScroll = !animate && phone.firstElementChild ? (phone.querySelector('.scr.noscroll, .scr > .noscroll') || {}).scrollTop : 0;
     phone.innerHTML = screens[name]();
     var root = phone.firstElementChild;
@@ -501,6 +665,14 @@ h1,h2,p{margin:0}
     notify: function () { toggleNotify(); return true; },
     ics: function () { downloadCalendar(); },
     ask: function (a) { askCoach(a); return true; },
+    authMode: function (a) { L.mode = a; L.msg = ''; },
+    eye: function () { L.show = !L.show; },
+    forgot: function () { L.forgot = true; L.sent = false; L.msg = ''; },
+    resend: function () { L.sent = false; L.msg = ''; },
+    backToLogin: function () { L.forgot = false; L.msg = ''; },
+    skipLogin: function () { AUTH.localOnly = true; saveAuth(); location.hash = '#goal'; return true; },
+    logout: function () { logOut(); return true; },
+    toLogin: function () { AUTH.localOnly = false; saveAuth(); L = freshL(); location.hash = '#login'; return true; },
     swap: function (a) { S.workoutMachine = a; S.done = [false, false, false, false]; location.hash = '#workout'; return true; }
   };
   phone.addEventListener('click', function (e) {
@@ -509,9 +681,17 @@ h1,h2,p{margin:0}
     if (actions[el.dataset.act](el.dataset.arg) !== true) render(false);
   });
   phone.addEventListener('input', function (e) {
-    if (e.target.id === 'search') { S.q = e.target.value; document.getElementById('grid').innerHTML = machineGrid(); }
+    var id = e.target.id;
+    if (id === 'search') { S.q = e.target.value; document.getElementById('grid').innerHTML = machineGrid(); }
+    if (id === 'em' || id === 'pw' || id === 'code' || id === 'npw') {
+      if (id === 'code') e.target.value = e.target.value.replace(/\D/g, '');
+      L[{ em: 'email', pw: 'password', code: 'code', npw: 'newPw' }[id]] = e.target.value;
+      if (L.msg) { L.msg = ''; var m = document.getElementById('authMsg'); if (m) m.style.display = 'none'; }
+    }
   });
   phone.addEventListener('submit', function (e) {
+    if (e.target.id === 'auth') { e.preventDefault(); return submitAuth(); }
+    if (e.target.id === 'reset') { e.preventDefault(); return L.sent ? saveNewPassword() : sendCode(); }
     if (e.target.id !== 'ask') return;
     e.preventDefault();
     var t = document.getElementById('draft').value.trim();

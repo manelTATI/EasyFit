@@ -4,7 +4,9 @@
 // POST /api/coach
 //   { messages: [{ role: 'user' | 'assistant', content: string }], context?: { muscles?, plan?, now?, next? } }
 //   → the reply as a plain text stream. When the coach suggests another machine, its last line is "SWAP: <machine>".
-// Errors: { error: 'rate_limit' | 'not_set_up' | 'bad_request' | 'busy' | 'failed' } with a status code.
+// When accounts are set up (SUPABASE_URL and SUPABASE_ANON_KEY in Vercel), only logged-in people can use it,
+// so strangers can't use up the free quota. Send the login as "Authorization: Bearer <token>".
+// Errors: { error: 'rate_limit' | 'not_logged_in' | 'not_set_up' | 'bad_request' | 'busy' | 'failed' } with a status code.
 
 // ---- Change the model here (free models: https://console.groq.com/docs/models) ----------
 const MODEL = 'openai/gpt-oss-120b';
@@ -38,6 +40,21 @@ function tooMany(ip) {
   return list.length > 30;
 }
 
+/** Is this a logged-in EasyFit user? Without accounts set up, everyone is let in (the limit above still applies). */
+async function loggedIn(request) {
+  const url = process.env.SUPABASE_URL;
+  const anon = process.env.SUPABASE_ANON_KEY;
+  if (!url || !anon) return true;
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  if (!token) return false;
+  try {
+    const r = await fetch(`${url.replace(/\/$/, '')}/auth/v1/user`, { headers: { apikey: anon, authorization: `Bearer ${token}` } });
+    return r.ok;
+  } catch {
+    return false;
+  }
+}
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 const fail = (error, status) => json({ error }, status);
@@ -54,6 +71,8 @@ export async function POST(request) {
 
   const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
   if (tooMany(ip)) return fail('rate_limit', 429);
+
+  if (!(await loggedIn(request))) return fail('not_logged_in', 401);
 
   let body;
   try {
