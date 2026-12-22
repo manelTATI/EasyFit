@@ -1,23 +1,47 @@
 # EasyFit
 
-Tappable iPhone prototype of EasyFit, a gym app in the iOS 26 "Liquid Glass" style.
-Enter your body, pick the muscles you want to train, get the right machines,
-step-by-step tutorials, a workout tracker with a rest timer and an AI coach.
+A gym app in the iOS 26 "Liquid Glass" style. Enter your body, your check-up results ("bilan") and any
+surgery or chronic pain. EasyFit leaves out the exercises that could be too much, makes your workout and
+adapts it with your pain ratings. An AI coach answers questions about training.
 
-Open `index.html` in a browser. It starts on the Goal screen. There is no build step.
+Open `index.html` in a browser. There is no build step.
 On a computer it shows a phone in the middle of the page; on a phone it fills the screen.
 
 ## Screens
 
 1. Goal
-2. Body (3D body, weight, height, body fat, muscle picker)
-3. Today
-4. Machines
-5. Machine tutorial (lat pulldown)
-6. Workout (sets and rest timer)
+2. Check-up in 3 steps: body, bilan, health questions, then the result (what is left out, and why)
+3. Body (3D body, your numbers, muscle picker)
+4. Today (your workout, or why there is none today)
+5. Machines and exercises (26), with a tutorial for each
+6. Workout (sets, weight, rest timer, "It hurts") and a short rating at the end
 7. AI coach
 8. Progress
-9. Schedule (gym days, time and reminders), opened from the bell on Today
+9. Schedule (gym days, time, reminders, account, delete my data), opened from the bell on Today
+
+## Safety rules
+
+`plan.js` holds the exercise list, the safety rules and the workout builder. The rules decide, never the AI.
+**They are a careful starting point, not medical advice. A physiotherapist should check them before anyone
+who had surgery uses the app.** In short:
+
+- Chest pain, fainting, new numbness, fever or an open wound, a new injury, an unfollowed heart problem,
+  or pregnancy: no workout, see a doctor (or midwife) first.
+- Surgery without a yes from a doctor or physio: no workout if it is less than 3 months old, or on the back, belly
+  or chest. Otherwise no exercise for that area.
+- Surgery with a yes: nothing for that area for 3 months, only gentle work until 1 year, then no hard exercises.
+  Back surgery: no workout for 6 months.
+- Pain 1 to 3 out of 10: no hard exercises for that area. 4 to 6: only gentle ones. 7 or more: no workout.
+- What the person's own report says to avoid, and its heaviest weight, always win.
+- More pain during or the day after a workout: lighter next time. Twice in three workouts: see a physio.
+
+Each exercise has a `load` from 1 to 3 for each body area, and `moves` that a report can rule out. A physio can
+check these two lines for every exercise. Run `npm test` after any change.
+
+## Your data
+
+Body, check-up, surgery, pain and workouts are saved in the browser on the phone only, one set for each account.
+They are never sent to a server. Clearing the browser's data deletes them.
 
 ## Reminders
 
@@ -56,23 +80,29 @@ To turn accounts on, use a separate Supabase project (not the ADHD Planner one):
 4. In Vercel, add `SUPABASE_URL` (Project URL) and `SUPABASE_ANON_KEY` (anon public key) from
    Supabase's Project Settings, then API. Redeploy.
 
-When these are set, only logged-in people can use the AI coach, so strangers can't use up the
-free Groq quota. Until then, the login page says accounts aren't set up yet, and
+When these are set, only logged-in people can use the AI coach, so strangers can't use up the free messages.
+For a small private group: once everybody has an account, turn off "Allow new users to sign up" in
+Supabase (Authentication, then Sign In / Providers). Until accounts are set up, the login page says so, and
 "Continue without an account" still works.
 
-## AI coach (Groq, free)
+## AI coach (Cloudflare Workers AI, free)
 
-The coach answers through Groq's free tier. To turn it on:
+The coach is Google's open model Gemma 4 on Cloudflare Workers AI. The free plan gives 10,000 "neurons" a day,
+about 280 coach messages (an estimate). After that the coach says to come back later; on the free plan there is no bill.
 
-1. Make a free key at https://console.groq.com/keys (no card needed).
-2. In Vercel, open the EasyFit project, then Settings, then Environment Variables.
-3. Add `GROQ_API_KEY` with your key, then redeploy.
+1. Make a free account at https://dash.cloudflare.com (stay on the Workers Free plan).
+2. Open Workers AI, then "Use REST API". Create a Workers AI API token, and copy it with your Account ID.
+3. In Vercel, open the EasyFit project, then Settings, then Environment Variables.
+4. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, then redeploy.
 
-The key stays in Vercel and is never in the app or in git. The coach only talks about training,
-keeps weights between 10 and 15 kg, and when a machine is busy it suggests another one with a
-Swap in button. The model is set at the top of `api/coach.js`.
+The keys stay in Vercel and are never in the app or in git. The coach gets the goal, the picked muscles, today's
+workout and the list of exercises that are safe for this person. It does not get weight, height, age, check-up,
+surgery or pain. A message with health words (in English, French or simple Arabic) is not sent: the app answers it
+from the safety rules. This word list can miss some wording, so the chat also asks people to keep health details
+in the check-up. The model is set at the top of `api/coach.js`.
 
 ## Pictures
 
 The 3D body and machine pictures come from the EasyFit Figma file.
-Exercise data by RepDB (repdb.co). Check the picture licence before a public release.
+Exercise pictures in `img/ex/`: [Exercise data by RepDB (repdb.co)](https://repdb.co), free tier. The credit must stay visible
+in the app, and the pictures may not be shared as a dataset or used as input for generative AI.

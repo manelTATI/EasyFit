@@ -1,33 +1,40 @@
-// Vercel server function: EasyFit's AI coach, through Groq's free tier (https://console.groq.com).
-// The key is read from GROQ_API_KEY, set in Vercel only: it is never in the app or in git.
+// Vercel server function: EasyFit's AI coach, Google's open Gemma 4 model on Cloudflare Workers AI (free every day).
+// The keys are read from CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN, set in Vercel only: never in the app or in git.
 //
 // POST /api/coach
-//   { messages: [{ role: 'user' | 'assistant', content: string }], context?: { muscles?, plan?, now?, next? } }
-//   → the reply as a plain text stream. When the coach suggests another machine, its last line is "SWAP: <machine>".
+//   { messages: [{ role: 'user' | 'assistant', content: string }],
+//     context?: { goal?, muscles?, machines?: string[], maxKg?, plan?, now?, next? } }
+//   → the reply as a plain text stream. When the coach suggests another exercise, its last line is "SWAP: <exercise>".
+// machines is the list that is safe for this person: the app's own rules (plan.js) choose it, never the AI.
+// Surgery, pain and check-up results are not part of this: the app keeps them on the phone.
 // When accounts are set up (SUPABASE_URL and SUPABASE_ANON_KEY in Vercel), only logged-in people can use it,
 // so strangers can't use up the free quota. Send the login as "Authorization: Bearer <token>".
-// Errors: { error: 'rate_limit' | 'not_logged_in' | 'not_set_up' | 'bad_request' | 'busy' | 'failed' } with a status code.
+// Errors: { error: 'rate_limit' | 'daily_limit' | 'not_logged_in' | 'not_set_up' | 'bad_request' | 'busy' | 'failed' } with a status code.
+import '../plan.js';
 
-// ---- Change the model here (free models: https://console.groq.com/docs/models) ----------
-const MODEL = 'openai/gpt-oss-120b';
+// ---- Change the model here (list: https://developers.cloudflare.com/workers-ai/models/) ----
+const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 // ------------------------------------------------------------------------------------------
 
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MAX_MESSAGES = 12;
 const MAX_TEXT = 1000;
-const MACHINES = ['Lat pulldown', 'Chest press', 'Leg press', 'Seated row', 'Shoulder press', 'Leg extension'];
+const NAMES = globalThis.EasyPlan.EX.map((e) => e.name);
 
-const PROMPT = `You are the coach inside EasyFit, a gym app for beginners who train on machines.
+const prompt = (machines, maxKg) => `You are the coach inside EasyFit, a gym app.
 - Answer in at most 4 short lines, or a numbered list of up to 4 short steps. Be friendly and clear.
 - Plain text only: no headings, no tables, no bold, no emoji.
-- Reply in the language the person writes in.
-- The gym has these machines: ${MACHINES.join(', ')}. Only suggest these.
-- If a machine is busy or the person wants another exercise, pick the best machine for the same muscles,
-  say why in one line, and end your answer with a last line exactly like: SWAP: Seated row
-- Give weights as a gentle start (a weight they can lift 12 times with good form) and say to go up slowly.
+- Reply in the language the person writes in. Keep exercise names in English, as in the list.
+- Only suggest exercises from this list: ${machines.join(', ')}. Never name any other exercise.
+  If they ask for one that is not on the list, say it is not in their plan for now and offer one that is.
+- If a machine is busy or the person wants another exercise, pick the best one from the list for the same muscles,
+  say why in one line, and end your answer with a last line exactly like: SWAP: ${machines[0]}
+- Never suggest more than ${maxKg} kg. Start with a weight they can lift 12 times with good form, and go up slowly.
+- Do not change the number of sets, days or rest in their plan. The app sets these.
 - Only talk about training, machines, form, rest, routines, recovery and simple eating tips.
   For anything else, say you can only help with training.
-- You are not a doctor. If they feel sharp pain, dizziness or chest pain, tell them to stop now and see a doctor.`;
+- You are not a doctor. If they mention pain, an injury, a surgery, an illness or a pregnancy, give no exercise advice about it.
+  Tell them to add it to the check-up in EasyFit and to ask their doctor or physio.
+- If they feel sharp pain, dizziness or chest pain, tell them to stop now and get medical help.`;
 
 // A light guard so one person can't use up the whole free quota. (Each server copy keeps its own count.)
 const hits = new Map();
@@ -61,8 +68,9 @@ const fail = (error, status) => json({ error }, status);
 const clip = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 export async function POST(request) {
-  const key = process.env.GROQ_API_KEY;
-  if (!key) return fail('not_set_up', 503);
+  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
+  const token = process.env.CLOUDFLARE_API_TOKEN;
+  if (!account || !token) return fail('not_set_up', 503);
 
   // Only answer the EasyFit page itself.
   const origin = request.headers.get('origin');
@@ -92,37 +100,48 @@ export async function POST(request) {
   if (!messages.length || messages[messages.length - 1].role !== 'user') return fail('bad_request', 400);
 
   const c = (body && body.context) || {};
+  const asked = Array.isArray(c.machines) ? c.machines : [];
+  const machines = NAMES.filter((n) => asked.includes(n));
+  if (!machines.length) return fail('bad_request', 400); // no safe list, no advice
+  const maxKg = c.maxKg > 0 && c.maxKg <= 200 ? Number(c.maxKg) : 15;
   const about = [
+    clip(c.goal, 60) && `Their goal: ${clip(c.goal, 60)}.`,
     clip(c.muscles, 200) && `Muscles they want to train: ${clip(c.muscles, 200)}.`,
-    clip(c.plan, 400) && `Today's plan: ${clip(c.plan, 400)}.`,
+    clip(c.plan, 900) && `Today's plan: ${clip(c.plan, 900)}.`,
     clip(c.now, 200) && `Right now: ${clip(c.now, 200)}.`,
     clip(c.next, 200) && `Next scheduled workout: ${clip(c.next, 200)}.`,
   ]
     .filter(Boolean)
     .join('\n');
 
+  const system = prompt(machines, maxKg);
   let r;
   try {
-    r = await fetch(GROQ_URL, {
+    r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/v1/chat/completions`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODEL,
-        messages: [{ role: 'system', content: about ? `${PROMPT}\n\n${about}` : PROMPT }, ...messages],
+        messages: [{ role: 'system', content: about ? `${system}\n\n${about}` : system }, ...messages],
         stream: true,
         max_completion_tokens: 500,
         temperature: 0.5,
-        reasoning_effort: 'low',
-        include_reasoning: false,
+        chat_template_kwargs: { enable_thinking: false },
       }),
     });
   } catch {
     return fail('failed', 502);
   }
-  if (r.status === 429) return fail('busy', 429);
-  if (!r.ok || !r.body) return fail('failed', 502);
+  if (!r.ok || !r.body) {
+    // Cloudflare says "daily free allocation" when today's free messages are used up.
+    const why = await r.text().catch(() => '');
+    if (/daily free allocation|neurons/i.test(why)) return fail('daily_limit', 429);
+    if (r.status === 429) return fail('busy', 429);
+    console.error('Coach: Cloudflare answered', r.status, why.slice(0, 300));
+    return fail('failed', 502);
+  }
 
-  // Groq sends "data: {json}" lines; pass on only the words of the answer.
+  // Cloudflare sends "data: {json}" lines; pass on only the words of the answer.
   const reader = r.body.getReader();
   const decoder = new TextDecoder();
   const encoder = new TextEncoder();
