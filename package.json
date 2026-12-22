@@ -3,5 +3,6 @@
   "private": true,
   "type": "module",
   "description": "EasyFit gym app prototype. No build step: index.html is served as it is, api/coach.js runs on Vercel.",
+  "scripts": { "test": "node --test tests/plan.test.mjs tests/coach.test.mjs" },
   "engines": { "node": ">=18" }
 }
