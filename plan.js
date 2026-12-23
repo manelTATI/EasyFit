@@ -384,6 +384,70 @@ globalThis.EasyPlan = (function () {
     return l.filter(function (e) { return e.next === 'worse' || e.bad; }).length >= 2;
   }
 
+  // ---- Achievements: they reward coming back, never heavier weights or training with pain --------
+  function weekOf(d) { var p = d.split('-'); return Math.floor((Date.UTC(+p[0], p[1] - 1, +p[2]) / 864e5 + 3) / 7); } // weeks start on Monday
+  /** Weeks in a row with at least one workout: the best run, and the one going on now. */
+  function streak(log, today) {
+    var weeks = log.map(function (l) { return weekOf(l.date); }).filter(function (w, i, a) { return a.indexOf(w) === i; }).sort(function (a, b) { return a - b; }), best = 0, run = 0;
+    weeks.forEach(function (w, i) { run = i && w === weeks[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); });
+    return { best: best, now: today && weeks.length && weekOf(today) - weeks[weeks.length - 1] <= 1 ? run : 0 };
+  }
+  function badges(log) {
+    var kinds = {}; log.forEach(function (l) { l.items.forEach(function (i) { kinds[i.id] = 1; }); });
+    var n = log.length, w = streak(log).best, k = Object.keys(kinds).length;
+    return [['w1', 'First workout', n, 1], ['w5', '5 workouts', n, 5], ['s2', '2 weeks in a row', w, 2], ['k10', '10 exercises tried', k, 10], ['w10', '10 workouts', n, 10], ['s4', '4 weeks in a row', w, 4], ['w25', '25 workouts', n, 25], ['s12', '12 weeks in a row', w, 12], ['w50', '50 workouts', n, 50]]
+      .map(function (b) { return { id: b[0], name: b[1], have: Math.min(b[2], b[3]), need: b[3], got: b[2] >= b[3] }; });
+  }
+
+  // ---- Backup file ----------------------------------------------------------------------------
+  /** Check a backup file and copy only the fields EasyFit knows. null when anything looks wrong:
+   *  a half-read check-up could hide a surgery or a pain, so nothing is repaired or guessed. */
+  function readBackup(o) {
+    function bad() { throw new Error('bad'); }
+    function obj(v) { return v == null ? {} : typeof v === 'object' && !Array.isArray(v) ? v : bad(); }
+    function list(v, f, max) { return v == null ? [] : Array.isArray(v) && v.length <= (max || 300) ? v.map(f) : bad(); }
+    function num(lo, hi, none) { return function (v) { return v == null || v === '' ? (none === undefined ? null : none) : typeof v === 'number' && v >= lo && v <= hi ? v : bad(); }; }
+    function one(set) { return function (v) { return v == null || v === '' ? '' : typeof v === 'string' && set.indexOf(v) >= 0 ? v : bad(); }; }
+    function must(f) { return function (v) { var x = f(v); return x === '' || x == null ? bad() : x; }; }
+    function date(v) { return v == null || v === '' ? '' : typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(new Date(v)) ? v : bad(); }
+    function text(max) { return function (v) { return v == null ? '' : typeof v === 'string' ? v.slice(0, max) : bad(); }; }
+    function map(v, keys, f) { var out = {}; v = obj(v); Object.keys(v).forEach(function (k) { if (keys.indexOf(k) < 0) bad(); out[k] = f(v[k]); }); return out; }
+    try {
+      if (!o || o.app !== 'easyfit' || o.v !== 1 || !o.health) bad();
+      var h = obj(o.health), t = obj(o.training), sc = obj(h.scan), rp = obj(h.report), ids = Object.keys(BY), areas = Object.keys(AREAS), kg = num(0, 500, 0), yn = one(['yes', 'no']);
+      return {
+        health: {
+          name: text(20)(h.name), goal: must(one(['build', 'lose', 'strong', 'fit']))(h.goal), picks: list(h.picks, must(one(['Chest', 'Lats', 'Biceps', 'Abs']))),
+          weight: num(30, 300)(h.weight), height: num(120, 230)(h.height), age: num(10, 100)(h.age), exp: one(['new', 'some', 'regular'])(h.exp), limitKg: num(2.5, 200)(h.limitKg),
+          weights: list(h.weights, function (w) { return { d: must(date)(w.d), kg: must(num(30, 300))(w.kg) }; }, 2000),
+          scan: { fat: num(3, 70)(sc.fat), muscle: num(10, 120)(sc.muscle), water: num(20, 80)(sc.water) },
+          report: { avoid: list(rp.avoid, must(one(Object.keys(MOVES)))), maxKg: num(1, 200)(rp.maxKg), date: date(rp.date), note: text(600)(rp.note) },
+          stops: list(h.stops, must(one(Object.keys(STOPS)))), stopsAnswered: h.stopsAnswered === true,
+          surgery: yn(h.surgery), surgeries: list(h.surgeries, function (x) { return { area: must(one(areas))(x.area), date: date(x.date), cleared: one(['yes', 'no', 'unsure'])(x.cleared) }; }),
+          pain: yn(h.pain), pains: list(h.pains, function (x) { return { area: must(one(areas))(x.area), score: must(num(0, 10))(x.score) }; }), painOn: date(h.painOn), days: h.days === true
+        },
+        training: {
+          lift: map(t.lift, ids, kg), easier: t.easier === true, hurt: map(t.hurt, ids, must(date)), physio: date(t.physio),
+          badges: map(t.badges, badges([]).map(function (b) { return b.id; }), must(date)), notes: map(t.notes, ids, text(60)),
+          log: list(t.log, function (l) {
+            var e = {
+              date: must(date)(l.date), name: must(one(Object.keys(ROUTINES)))(l.name), feel: one(['easy', 'good', 'hard'])(l.feel), pain: num(0, 10, 0)(l.pain), base: num(0, 10)(l.base),
+              ask: l.ask === true, bad: l.bad === true, items: list(l.items, function (i) { return { id: must(one(ids))(i.id), kg: kg(i.kg), sets: num(0, 20, 0)(i.sets), mins: num(0, 300, 0)(i.mins), done: num(0, 20, 0)(i.done) }; })
+            };
+            if (l.next) { e.next = one(['same', 'more', 'worse'])(l.next); e.nextOn = date(l.nextOn); }
+            if (l.secs) e.secs = num(0, 14400)(l.secs);
+            return e;
+          })
+        },
+        saved: map(o.saved, ids, function (v) { return v === true; }),
+        schedule: !o.schedule ? null : {
+          days: Array.isArray(o.schedule.days) && o.schedule.days.length === 7 ? o.schedule.days.map(function (d) { return d === true; }) : bad(),
+          time: /^([01]\d|2[0-3]):[0-5]\d$/.test(o.schedule.time) ? o.schedule.time : bad(), lead: [0, 15, 30, 60].indexOf(o.schedule.lead) >= 0 ? o.schedule.lead : bad()
+        }
+      };
+    } catch (e) { return null; }
+  }
+
   // ---- Health words in the chat: these messages stay on the phone ----------------------------
   // Latin letters with accents removed, so "opéré" is found as "opere".
   function plain(t) { return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u0655]/g, '').replace(/[’`]/g, "'"); }
@@ -404,6 +468,6 @@ globalThis.EasyPlan = (function () {
   return {
     AREAS: AREAS, MOVES: MOVES, STOPS: STOPS, EX: EX, BY: BY, routineNames: routineNames, missing: missing, check: check, blocked: blocked,
     gentle: gentle, safe: safe, item: item, build: build, minutes: minutes, swaps: swaps, bestDays: bestDays, rhythm: rhythm,
-    tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, healthTalk: healthTalk
+    tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, healthTalk: healthTalk
   };
 })();
