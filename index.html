@@ -12,18 +12,18 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="EasyFit">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:#DCE4F7;font-family:Inter,-apple-system,'SF Pro Text',system-ui,sans-serif;color:#0F1220;overflow:hidden;-webkit-font-smoothing:antialiased}
+body{background:#DCE4F7;font-family:-apple-system,'SF Pro Text',system-ui,Roboto,sans-serif;color:#0F1220;overflow:hidden;-webkit-font-smoothing:antialiased}
 #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
 #phone{width:390px;height:844px;position:relative;overflow:hidden;border-radius:48px;box-shadow:0 30px 80px rgba(18,48,166,.28);transform-origin:center center;flex:none;background:#F3F6FD}
 @media (max-width:500px){body{background:#F3F6FD}#phone{border-radius:0;box-shadow:none}}
-.scr{position:absolute;inset:0;overflow:hidden}
-.enter{animation:efIn .5s cubic-bezier(.34,1.4,.64,1)}
+/* --crop: the empty space for the status bar at the top of each screen, hidden when the phone already leaves it free */
+.scr{position:absolute;inset:calc(-1*var(--crop,0px)) 0 0;overflow:hidden}
+#safe{position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top)}
+#clock,.tn{font-variant-numeric:tabular-nums}
+.enter{animation:efIn .3s cubic-bezier(.34,1.4,.64,1)}
 @keyframes efIn{from{transform:translateY(28px) scale(.97);opacity:.6}to{transform:none;opacity:1}}
 .pose{animation:efPose .5s cubic-bezier(.34,1.4,.64,1)}
 @keyframes efPose{from{opacity:.4;transform:scale(.97)}to{opacity:1;transform:none}}
@@ -48,7 +48,7 @@ h1,h2,p{margin:0}
 </style>
 </head>
 <body>
-<div id="stage"><main id="phone" aria-live="polite"></main></div>
+<div id="safe"></div><div id="stage"><main id="phone" aria-live="polite"></main></div>
 <script src="plan.js"></script>
 <script>
 (function () {
@@ -60,7 +60,7 @@ h1,h2,p{margin:0}
   var LIGHT = 'linear-gradient(180deg,#EEF2FD 0%,#E9EEFC 60%,#DFE6FA 100%)';
   var RED = 'background:#D92316;color:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;border:0;border-radius:999px;';
 
-  var S = { mode: 'muscle', filter: 'All', q: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, rem: 0, total: 90, chat: [], typing: false };
+  var S = { mode: 'muscle', filter: 'All', q: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, chat: [], typing: false };
   var PICKS = ['Chest', 'Lats', 'Biceps', 'Abs'];
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(d, color, size, sw) { return '<svg width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"></path></svg>'; }
@@ -72,7 +72,7 @@ h1,h2,p{margin:0}
       ['machines', 'Machines', 'M6.5 7.5v9M17.5 7.5v9M3.5 10v4M20.5 10v4M6.5 12h11'],
       ['progress', 'Progress', 'M6 19V12M11 19V6M16 19v-9M3.5 19.5h17']
     ];
-    var h = '<nav aria-label="Main" style="position:absolute;left:14px;top:756px;width:362px;height:66px;display:flex;gap:10px;z-index:5">' +
+    var h = '<nav aria-label="Main" style="position:absolute;left:14px;bottom:22px;width:362px;height:66px;display:flex;gap:10px;z-index:5">' +
       '<div style="width:286px;height:66px;padding:5px;border-radius:999px;display:flex;' + GL + 'box-shadow:0 12px 32px rgba(18,48,166,.18)">';
     tabs.forEach(function (t) {
       var on = t[0] === active, c = on ? '#2456E6' : '#1B2033';
@@ -110,9 +110,9 @@ h1,h2,p{margin:0}
         '<span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:18px;line-height:23px;font-weight:700;color:' + (on ? '#0F1220' : '#FFFFFF') + '">' + g[1] + '</span>' +
         '<span style="font-size:14px;line-height:19px;color:' + (on ? '#3B4258' : 'rgba(255,255,255,.88)') + '">' + g[2] + '</span></span></button>';
     }).join('');
-    return '<div class="scr" style="background:' + BLUE + '">' + rings(-35, 453, 460, 129) +
+    return '<div class="scr" style="background:' + BLUE + '">' + '<div style="position:absolute;left:0;bottom:262px;height:129px">' + rings(-35, 0, 460, 129) + '</div>' +
       '<div style="position:absolute;left:0;top:0;width:390px;height:760px;overflow:hidden"><img src="' + IMG + 'body-front.webp" alt="3D body with the chest and lats highlighted in red" style="position:absolute;left:31px;top:70px;width:328px;height:860px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))"></div>' +
-      '<div style="position:absolute;left:12px;top:424px;width:366px;height:408px;padding:23px 17px 17px;border-radius:42px;background:rgba(20,52,180,.5);border:1px solid rgba(255,255,255,.34);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);box-shadow:0 18px 44px rgba(8,24,100,.35);display:flex;flex-direction:column;gap:16px">' +
+      '<div style="position:absolute;left:12px;bottom:12px;width:366px;height:408px;padding:23px 17px 17px;border-radius:42px;background:rgba(20,52,180,.5);border:1px solid rgba(255,255,255,.34);backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);box-shadow:0 18px 44px rgba(8,24,100,.35);display:flex;flex-direction:column;gap:16px">' +
       '<h1 style="margin-left:6px;font-size:34px;line-height:34px;font-weight:700;letter-spacing:-.02em;color:#FFFFFF">What’s your goal?</h1>' +
       '<div role="group" aria-label="Goal" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' + tiles + '</div>' +
       '<a href="' + (P.missing(H) ? '#check' : '#body') + '" class="tap" style="height:56px;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.3)">Continue</a></div></div>';
@@ -132,14 +132,14 @@ h1,h2,p{margin:0}
       var on = picked.indexOf(m) >= 0;
       return '<button type="button" data-act="muscle" data-arg="' + m + '" aria-pressed="' + on + '" class="tap" style="flex:1;height:46px;border:0;border-radius:999px;font-size:16px;font-weight:600;background:' + (on ? '#FFFFFF' : 'transparent') + ';color:' + (on ? '#0F1220' : '#FFFFFF') + '">' + m + '</button>';
     }).join('');
-    return '<div class="scr" style="background:' + BLUE + ';color:#FFFFFF">' + rings(-15, 514, 420, 118) +
-      '<img src="' + IMG + 'body-front.webp" alt="Your 3D body' + (picked.length ? ', selected: ' + picked.join(', ') : '') + '" class="skin" style="position:absolute;left:103px;top:118px;width:185px;height:486px;filter:' + (skin ? 'sepia(.7) saturate(1.5) hue-rotate(-12deg) brightness(1.02) ' : '') + 'drop-shadow(0 0 14px rgba(255,255,255,.35))">' +
+    return '<div class="scr" style="background:' + BLUE + ';color:#FFFFFF">' + '<div style="position:absolute;left:0;bottom:212px;height:118px">' + rings(-15, 0, 420, 118) + '</div>' +
+      '<img src="' + IMG + 'body-front.webp" alt="Your 3D body' + (picked.length ? ', selected: ' + picked.join(', ') : '') + '" class="skin" style="position:absolute;left:50%;top:118px;height:calc(100% - 358px);transform:translateX(-50%);filter:' + (skin ? 'sepia(.7) saturate(1.5) hue-rotate(-12deg) brightness(1.02) ' : '') + 'drop-shadow(0 0 14px rgba(255,255,255,.35))">' +
       '<h1 style="position:absolute;left:20px;top:62px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Your body</h1>' +
       '<div role="group" aria-label="View" style="position:absolute;left:218px;top:56px;width:156px;height:54px;padding:4px;border-radius:999px;display:flex;' + GD + '">' + seg('muscleView', 'Muscle', !skin) + seg('skinView', 'Skin', skin) + '</div>' +
       stat(16, 168, H.weight ? num(H.weight) + ' kg' : 'Add', 'Weight') + stat(16, 388, H.height ? num(H.height) + ' cm' : 'Add', 'Height') + stat(0, 278, H.scan.fat ? num(H.scan.fat) + '%' : 'Add', 'Body fat', true) +
       '<a href="' + (P.missing(H) ? '#check' : '#result') + '" class="tap" style="position:absolute;right:16px;top:388px;height:68px;padding:12px 17px;border-radius:24px;color:#FFFFFF;text-decoration:none;' + GD + 'box-shadow:0 10px 28px rgba(8,24,100,.22)"><span style="display:block;font-size:17px;line-height:23px;font-weight:700">' + { todo: 'To do', ok: 'All good', adapted: 'Adapted', stop: 'Not now' }[chk().status] + '</span><span style="display:block;font-size:14px;line-height:19px;color:rgba(255,255,255,.9)">Check-up</span></a>' +
-      '<div role="group" aria-label="Muscles to train" style="position:absolute;left:14px;top:614px;width:362px;height:56px;padding:5px;border-radius:999px;display:flex;' + GD + '">' + chips + '</div>' +
-      '<button type="button" data-act="showPicks" class="tap" style="position:absolute;left:14px;top:684px;width:362px;height:56px;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.3)">' + (picked.length ? 'Show ' + count + (count === 1 ? ' exercise' : ' exercises') : 'Show all exercises') + '</button>' +
+      '<div role="group" aria-label="Muscles to train" style="position:absolute;left:14px;bottom:174px;width:362px;height:56px;padding:5px;border-radius:999px;display:flex;' + GD + '">' + chips + '</div>' +
+      '<button type="button" data-act="showPicks" class="tap" style="position:absolute;left:14px;bottom:104px;width:362px;height:56px;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.3)">' + (picked.length ? 'Show ' + count + (count === 1 ? ' exercise' : ' exercises') : 'Show all exercises') + '</button>' +
       tabBar('body') + '</div>';
   };
 
@@ -161,7 +161,7 @@ h1,h2,p{margin:0}
     else if (st === 'next') hero = heroCard('How do you feel since your last workout?', para('Your answer changes your next weights.', true), '<div style="display:flex;flex-direction:column;gap:8px">' + whiteBtn('nextDay', 'Same as usual, or better', 'same') + whiteBtn('nextDay', 'A bit more pain', 'more') + whiteBtn('nextDay', 'Much more pain, or still worse', 'worse') + '</div>', '', '#FFE8A3');
     else if (st === 'rest') hero = heroCard('Rest today', para('Your body needs a day to recover. ' + (t ? 'Your next workout is planned ' + DAY_NAMES[(t.today ? session(true) : t).i] + '.' : '')) + para('If the pain is strong or does not go down, see a doctor or physio.'), redLink('#progress', 'See my progress'));
     else if (st === 'pain') hero = heroCard('How is your pain today?', para('EasyFit makes your workout from this.', true), '<div style="padding:18px 18px 8px;border-radius:30px;background:#FFFFFF">' + H.pains.map(function (x) { return painSlider(x.area, x.score, P.AREAS[x.area]); }).join('') + '</div>' + redBtn('painToday', 'Show my workout'), '', '#FFE8A3');
-    else if (st === 'done') hero = heroCard('Done for today', para('Well done. Rest, drink water and sleep well. ' + (t ? 'Next: ' + DAY_NAMES[t.i] + ', ' + t.name + '.' : '')), redLink('#progress', 'See my progress'));
+    else if (st === 'done') hero = heroCard('Done for today', para(won() + 'Well done. Rest, drink water and sleep well. ' + (t ? 'Next: ' + DAY_NAMES[t.i] + ', ' + t.name + '.' : '')), redLink('#progress', 'See my progress'));
     else {
       p = todayPlan();
       if (p.few || !p.items.length) hero = heroCard('Not enough safe exercises', para('With your limits, EasyFit can’t make a good workout. Ask your physio for exercises you can do.', true), redLink('#result', 'See my limits'), '', '#FFE8A3');
@@ -170,7 +170,7 @@ h1,h2,p{margin:0}
         var img = lower ? (leg ? '<img src="' + pic(leg.id) + '" alt="" style="position:absolute;right:14px;top:100px;width:170px;height:170px;border-radius:34px;object-fit:cover">' : '') : '<img src="' + IMG + 'body-front-chest.webp" alt="" style="position:absolute;left:152px;top:42px;width:237px;height:620px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">';
         var running = WK && WK.date === iso();
         hero = heroCard(p.name, para(p.items.length + ' exercises<br>about ' + p.mins + ' min') + (c.status === 'adapted' ? para('<a href="#result">Adapted to your check-up</a>') : ''),
-          '<div style="position:relative;height:70px;padding:0 9px 0 21px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;' + GD + '"><div style="color:#FFFFFF"><div style="font-size:17px;line-height:22px;font-weight:700">Day ' + t.n + ' of ' + t.of + '</div><div style="font-size:14px;line-height:17px;color:rgba(255,255,255,.9)">' + (t.today ? 'Planned today' : 'Planned ' + DAY_NAMES[t.i]) + '</div></div>' +
+          '<div style="position:relative;height:70px;padding:0 9px 0 21px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;' + GD + '"><div style="color:#FFFFFF"><div style="font-size:17px;line-height:22px;font-weight:700">' + (t.today ? 'Today, ' : DAY_SHORT[t.i] + ', ') + fmtTime() + '</div><div style="font-size:14px;line-height:17px;color:rgba(255,255,255,.9)">' + 'Day ' + t.n + ' of ' + t.of + (t.today ? '<span id="soon">' + soon() + '</span>' : '') + '</div></div>' +
           '<button type="button" data-act="startWk" class="tap" style="width:' + (running ? 128 : 114) + 'px;height:52px;gap:8px;font-size:18px;' + RED + 'box-shadow:0 8px 20px rgba(120,10,0,.3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>' + (running ? 'Go on' : 'Start') + '</button></div>', img || '<span></span>');
         list = '<h2 style="margin:22px 20px 0;font-size:21px;line-height:25px;font-weight:700">Your exercises</h2><div class="noscroll" style="margin-top:14px;display:flex;gap:12px;overflow-x:auto;padding:0 20px">' + p.items.map(function (i) {
           var e = P.BY[i.id];
@@ -179,16 +179,28 @@ h1,h2,p{margin:0}
         }).join('') + '</div>';
       }
     }
+    list = weekStrip() + list;
     return '<div class="scr" style="background:' + LIGHT + '"><div class="noscroll" style="position:absolute;inset:0;overflow-y:auto;padding-bottom:110px"><div style="position:relative;height:136px">' +
-      '<div style="position:absolute;left:20px;top:60px"><p style="font-size:16px;line-height:21px;font-weight:500;color:#3B4258">' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + '</p><h1 style="margin-top:2px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Today</h1></div>' + nextPill() + '</div>' +
+      '<div style="position:absolute;left:20px;top:60px"><p style="font-size:16px;line-height:21px;font-weight:500;color:#3B4258">' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + '</p><h1 style="margin-top:2px;max-width:185px;font-size:' + (H.name && H.name.length > 7 ? 26 : 34) + 'px;line-height:39px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (H.name ? 'Hi, ' + esc(H.name) : 'Today') + '</h1></div>' + nextPill() + '</div>' +
       hero + list + '</div>' + tabBar('today') + '</div>';
   };
 
+  /** Monday to Sunday: trained, planned, or free. */
+  function weekStrip() {
+    var now = new Date(), t = dayIdx(now), done = 0;
+    var h = DAY_NAMES.map(function (n, i) {
+      var d = new Date(now); d.setDate(d.getDate() - t + i);
+      var ok = ST.log.some(function (l) { return l.date === iso(d); }), plan = SCH.days[i] && i >= t; if (ok) done++;
+      return '<li aria-label="' + n + (ok ? ', trained' : plan ? ', planned' : '') + '" style="display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;line-height:16px;font-weight:' + (i === t ? 800 : 500) + ';color:' + (i === t ? '#2456E6' : '#3B4258') + '">' + n[0] +
+        '<span style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (ok ? '#2456E6' : plan ? '#E3EBFD' : 'transparent') + ';border:2px solid ' + (ok || plan ? '#2456E6' : '#D5DCEE') + '">' + (ok ? icon('M5 12.5l4.5 4.5L19 7.5', '#FFFFFF', 18, 3) : '') + '</span></li>';
+    }).join('');
+    return '<section style="margin:16px 14px 0;padding:16px 18px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06)"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:17px;line-height:22px;font-weight:700">This week</h2><span style="font-size:15px;color:#3B4258">' + done + (done === 1 ? ' workout' : ' workouts') + '</span></div><ul style="list-style:none;margin:12px 0 0;padding:0;display:flex;justify-content:space-between">' + h + '</ul></section>';
+  }
   function pic(id, end) { return IMG + 'ex/' + id + (end && !P.BY[id].mins ? '-finish' : '-start') + '.webp'; }
   function isPick(e) { return e.picks.some(function (p) { return H.picks.indexOf(p) >= 0; }); }
   function machineGrid() {
     var q = S.q.trim().toLowerCase();
-    var items = P.EX.filter(function (m) { return (S.filter === 'All' || (S.filter === 'My picks' ? isPick(m) : m.group === S.filter)) && (!q || (m.name + ' ' + m.muscle + ' ' + m.group).toLowerCase().indexOf(q) >= 0); });
+    var items = P.EX.filter(function (m) { return (S.filter === 'All' || (S.filter === 'Saved' ? S.saved[m.id] : S.filter === 'My picks' ? isPick(m) : m.group === S.filter)) && (!q || (m.name + ' ' + m.muscle + ' ' + m.group).toLowerCase().indexOf(q) >= 0); });
     if (!items.length) return '<p style="grid-column:1/-1;font-size:16px;color:#3B4258;padding:0 6px">Nothing matches. Try another muscle.</p>';
     return items.map(function (m) { return [why(m.id) ? 1 : 0, m]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) {
       var m = x[1], no = x[0];
@@ -198,7 +210,7 @@ h1,h2,p{margin:0}
     }).join('');
   }
   screens.machines = function () {
-    var chips = ['All'].concat(H.picks.length ? ['My picks'] : [], ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio']).map(function (f) {
+    var chips = ['All'].concat(H.picks.length ? ['My picks'] : [], P.EX.some(function (e) { return S.saved[e.id]; }) || S.filter === 'Saved' ? ['Saved'] : [], ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio']).map(function (f) {
       var on = S.filter === f;
       return '<button type="button" data-act="filter" data-arg="' + f + '" aria-pressed="' + on + '" class="tap" style="height:44px;flex:none;padding:0 17px;border-radius:999px;font-size:16px;font-weight:600;background:' + (on ? '#2456E6' : '#FFFFFF') + ';color:' + (on ? '#FFFFFF' : '#0F1220') + ';border:1px solid ' + (on ? '#2456E6' : '#FFFFFF') + ';box-shadow:0 6px 16px rgba(18,48,166,.08)">' + f + '</button>';
     }).join('');
@@ -235,7 +247,7 @@ h1,h2,p{margin:0}
       (one ? '' : '<div role="group" aria-label="Position" style="position:absolute;left:60px;top:392px;width:270px;height:56px;padding:5px;border-radius:999px;display:flex;z-index:2;' + GL + 'background:rgba(255,255,255,.55)">' + seg('start', 'Start', !fin) + seg('finish', 'Finish', fin) + '</div>') +
       '<div style="position:relative;padding:28px 14px 40px;border-radius:36px 36px 0 0;background:#F3F6FD;box-shadow:0 -10px 30px rgba(18,48,166,.06);display:flex;flex-direction:column;gap:22px">' +
       '<div style="padding:0 6px"><h1 style="font-size:32px;line-height:37px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">' + e.about + '</p>' + (mine ? '<p style="margin-top:8px;font-size:17px;line-height:24px;font-weight:700">For you: ' + setsText(mine) + '</p>' : '') + '</div>' +
-      (no ? foot : '') +
+      (no ? foot : ckCard('My settings', 'For example: seat 4, back 2. You see this during your workout.', '<label><span class="sr">My settings for ' + e.name + '</span><input data-note="' + e.id + '" type="text" autocomplete="off" maxlength="60" placeholder="Seat, handles, grip" value="' + esc(ST.notes[e.id] || '') + '" style="' + FIN + 'width:100%;font-size:17px"></label>')) +
       '<div style="position:relative;' + (body ? 'height:148px' : 'padding:22px 24px') + ';flex:none;border-radius:34px;overflow:hidden;background:' + BLUE + '">' + (body ? '<img src="' + IMG + body + '" alt="" style="position:absolute;left:14px;top:14px;width:121px;height:318px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">' : '') +
       '<div style="' + (body ? 'position:absolute;left:152px;top:44px;width:194px;' : '') + 'color:#FFFFFF"><div style="font-size:16px;line-height:22px;color:rgba(255,255,255,.92)">Muscles</div><div style="margin-top:2px;font-size:20px;line-height:26px;font-weight:700">' + e.muscle + '</div></div></div>' +
       card('Get ready', e.setup) + card('Do the movement', e.steps) +
@@ -245,13 +257,68 @@ h1,h2,p{margin:0}
       '<p style="text-align:center;font-size:14px;line-height:20px;color:#4A5270"><a href="https://repdb.co" target="_blank" rel="noopener">Exercise data by RepDB (repdb.co)</a></p></div></div></div>';
   };
 
-  function clock() { var m = Math.floor(S.rem / 60), s = S.rem % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
-  function ringOffset() { return (251.3 * (1 - S.rem / Math.max(S.total, S.rem, 1))).toFixed(1); }
+  // One timer at a time, kept as clock times in WK.tm, so it stays right when the phone was locked:
+  // a set being done ({ k: 'set', at }), minutes to do ({ k: 'set', at, end }) or a rest ({ k: 'rest', at, end }).
+  function mmss(ms) { var t = Math.max(0, Math.round(ms / 1000)), m = Math.floor(t / 60), s = t % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
+  function clock() { var t = WK.tm, n = Date.now(); return mmss(t.end ? Math.ceil((t.end - n) / 1000) * 1000 : Math.floor((n - t.at) / 1000) * 1000); }
+  function ringOffset() { var t = WK && WK.tm, n = Date.now(); return (251.3 * (1 - (!t ? 1 : t.end ? Math.max(0, (t.end - n) / (t.end - t.at)) : ((n - t.at) / 60000) % 1))).toFixed(1); }
+  function times(it) { var n = Date.now(); return 'This exercise ' + mmss(it.t0 ? (it.t1 || n) - it.t0 : 0) + ' · Workout ' + mmss(WK.t0 ? n - WK.t0 : 0); }
+  /** One line under the name: what comes next, or my settings and what I did last time. */
+  function hint(it, all) {
+    var nx = WK.items[WK.i + 1], last = null;
+    if (all && nx) return 'Next: ' + P.BY[nx.id].name;
+    ST.log.forEach(function (l) { l.items.forEach(function (i) { if (i.id === it.id) last = i; }); });
+    return [(ST.notes[it.id] || '').trim(), last ? 'Last time ' + (last.mins ? last.mins + ' min' : (last.kg ? num(last.kg) + ' kg, ' : '') + last.done + (last.done === 1 ? ' set' : ' sets')) : ''].filter(Boolean).join(' · ');
+  }
+  function setDone(i) {
+    var it = WK.items[WK.i], n = Date.now(), all;
+    it.sd[i] = true; it.t0 = it.t0 || n; all = it.sd.indexOf(false) < 0;
+    if (all) it.t1 = n;
+    WK.tm = it.rest && !(all && WK.i === WK.items.length - 1) ? { k: 'rest', at: n, end: n + it.rest * 1000 } : null;
+  }
+  function stopSet() { if (WK.tm && WK.tm.k === 'set') WK.tm = null; }
+  var AC = null;
+  /** Phones only allow sound after a tap, so this runs on the workout buttons. */
+  function wakeSound() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) {} }
+  function beep() {
+    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+    if (!AC || AC.state !== 'running') return;
+    [0, .22, .44].forEach(function (d, i) { var o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + d; o.frequency.value = i === 2 ? 1175 : 880; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + .2); });
+  }
+  var LOCK = null;
+  /** Keep the screen on during the workout, on phones that allow it. */
+  function keepAwake() {
+    if (!navigator.wakeLock) return;
+    var want = current === 'workout' && document.visibilityState === 'visible';
+    if (want && !LOCK) { LOCK = navigator.wakeLock.request('screen'); LOCK.then(function (l) { l.addEventListener('release', function () { LOCK = null; }); }, function () { LOCK = null; }); }
+    else if (!want && LOCK) LOCK.then(function (l) { l.release(); }, function () {});
+  }
+  function tick() {
+    var el = document.getElementById('soon'); if (el) el.textContent = soon();
+    if (!WK || WK.finish || WK.date !== iso()) return;
+    var t = WK.tm, n = Date.now(), it = WK.items[WK.i];
+    if (t && t.end && n >= t.end) {
+      if (t.k === 'set') { setDone(it.sd.indexOf(false)); if (it.t1) it.t1 = t.end; } else WK.tm = null;
+      saveWK(); if (n - t.end < 5000) beep();
+      if (current === 'workout') render(false);
+      return;
+    }
+    if (current !== 'workout' || WK.hurt) return;
+    document.getElementById('times').textContent = times(it);
+    if (!t) return;
+    document.getElementById('clock').textContent = clock();
+    document.getElementById('ring').setAttribute('stroke-dashoffset', ringOffset());
+    // During a set, the picture shows the movement at a slow, safe speed.
+    if (t.k === 'set' && !it.mins && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var src = pic(it.id, Math.floor((n - t.at) / 2000) % 2 === 1), im = document.getElementById('demo');
+      if (im.getAttribute('src') !== src) im.src = src;
+    }
+  }
   screens.workout = function () {
-    var w = workout(), it = w.items[w.i], e = P.BY[it.id], cur = it.sd.indexOf(false), last = w.i === w.items.length - 1, all = cur < 0;
+    var w = workout(), it = w.items[w.i], e = P.BY[it.id], cur = it.sd.indexOf(false), last = w.i === w.items.length - 1, all = cur < 0, tm = w.tm;
     var rows = it.sd.map(function (d, i) {
       var on = i === cur;
-      return '<div style="height:60px;padding:0 8px 0 22px;border-radius:999px;display:flex;align-items:center;background:' + (on ? '#FFFFFF' : 'rgba(255,255,255,.6)') + ';border:' + (on ? '2px solid #2456E6' : '1px solid rgba(255,255,255,.95)') + ';box-shadow:0 6px 18px rgba(18,48,166,.06)">' +
+      return '<div style="height:56px;padding:0 6px 0 22px;border-radius:999px;display:flex;align-items:center;background:' + (on ? '#FFFFFF' : 'rgba(255,255,255,.6)') + ';border:' + (on ? '2px solid #2456E6' : '1px solid rgba(255,255,255,.95)') + ';box-shadow:0 6px 18px rgba(18,48,166,.06)">' +
         '<span style="width:36px;font-size:17px;font-weight:600;color:#3B4258">' + (i + 1) + '</span><span style="width:125px;font-size:19px;font-weight:700">' + (it.mins ? it.mins + ' min' : it.kg ? num(it.kg) + ' kg' : e.kind === 'band' ? 'Light band' : 'No weight') + '</span><span style="flex:1;font-size:17px;color:#1B2033">' + it.reps + (it.mins ? '' : ' reps') + '</span>' +
         '<button type="button" data-act="set" data-arg="' + i + '" aria-pressed="' + d + '" aria-label="Set ' + (i + 1) + (d ? ' done' : ' not done') + '" class="tap" style="width:44px;height:44px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (d ? '#2456E6' : '#FFFFFF') + ';border:2px solid ' + (d ? '#2456E6' : (on ? '#2456E6' : '#8A93AE')) + '">' + icon('M5 12.5l4.5 4.5L19 7.5', d ? '#FFFFFF' : 'transparent', 21, 2.6) + '</button></div>';
     }).join('');
@@ -260,25 +327,26 @@ h1,h2,p{margin:0}
     var main;
     if (w.hurt) {
       var alt = P.swaps(it.id, chk(), ST, w.items.map(function (x) { return x.id; }))[0];
-      main = '<section role="alert" style="position:absolute;left:14px;top:370px;width:362px;padding:22px 18px 18px;border-radius:38px;background:#FFE8A3;display:flex;flex-direction:column;gap:10px"><h1 style="padding:0 4px;font-size:26px;line-height:31px;font-weight:700;letter-spacing:-.02em">Stop this exercise</h1>' +
+      main = '<section role="alert" style="flex:none;padding:22px 18px 18px;border-radius:38px;background:#FFE8A3;display:flex;flex-direction:column;gap:10px"><h1 style="padding:0 4px;font-size:26px;line-height:31px;font-weight:700;letter-spacing:-.02em">Stop this exercise</h1>' +
         '<p style="padding:0 4px;font-size:16px;line-height:22px">EasyFit leaves out ' + e.name.toLowerCase() + ' for two weeks. If you have chest pain, trouble breathing, or feel faint or numb, stop everything and call 15 or 112 in France.</p>' +
         redBtn('hurtSkip', 'Skip it') + (alt ? whiteBtn('hurtSwap', 'Do ' + P.BY[alt].name.toLowerCase() + ' instead', alt) : '') + whiteBtn('hurtEnd', 'End my workout') + '<button type="button" data-act="hurtNo" class="tap" style="min-height:44px;border:0;background:none;font-size:16px;font-weight:600;text-decoration:underline">I tapped this by mistake</button></section>';
     } else {
-      main = '<div style="position:absolute;left:14px;top:366px;width:362px"><div style="height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 0 6px"><h1 style="flex:1;min-width:0;font-size:25px;line-height:30px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1>' + (it.kg ? step('kgDown', 'Less weight', '−', it.kg <= 2.5) + step('kgUp', 'More weight', '+', it.kg + 2.5 > topKg(it)) : '') + '</div>' +
-        '<div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">' + rows + '</div></div>' +
-        '<div role="timer" aria-label="Rest timer" style="position:absolute;left:14px;top:704px;width:362px;height:118px;padding:0 14px;border-radius:42px;display:flex;align-items:center;background:#FFC21A;box-shadow:0 14px 34px rgba(160,110,0,.28)">' +
+      main = '<div style="flex:none"><div style="min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 0 6px"><h1 style="flex:1;min-width:0;font-size:25px;line-height:30px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1>' + (it.kg ? step('kgDown', 'Less weight', '−', it.kg <= 2.5) + step('kgUp', 'More weight', '+', it.kg + 2.5 > topKg(it)) : '') + '</div><p id="times" class="tn" style="padding-left:6px;font-size:15px;line-height:20px;font-weight:500;color:#3B4258">' + times(it) + '</p>' + (hint(it, all) ? '<p id="hint" style="padding-left:6px;font-size:15px;line-height:21px;font-weight:700;color:#2456E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(hint(it, all)) + '</p>' : '') +
+        '<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">' + rows + '</div></div>' +
+        '<div role="timer" aria-live="off" aria-label="' + (tm && tm.k === 'rest' ? 'Rest timer' : 'Exercise timer') + '" style="flex:none;margin-top:14px;height:118px;padding:0 14px;border-radius:42px;display:flex;align-items:center;background:#FFC21A;box-shadow:0 14px 34px rgba(160,110,0,.28)">' +
         '<svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="40" fill="none" stroke="#FFF0C2" stroke-width="9"></circle><circle id="ring" class="ring" cx="46" cy="46" r="40" fill="none" stroke="#0F1220" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="' + ringOffset() + '" transform="rotate(-90 46 46)"></circle></svg>' +
-        '<div style="margin-left:14px;width:76px"><div id="clock" style="font-size:' + (S.rem > 0 ? 36 : 26) + 'px;line-height:42px;font-weight:800;letter-spacing:-.02em">' + (S.rem > 0 ? clock() : all ? 'Done' : 'Go') + '</div><div id="restLabel" style="font-size:15px;line-height:19px;font-weight:700">' + (S.rem > 0 ? 'Rest' : all ? '' : it.mins ? 'Slowly' : 'Set ' + (cur + 1)) + '</div></div>' +
+        '<div style="margin-left:14px;width:84px"><div id="clock" style="font-size:' + (tm ? 34 : 26) + 'px;line-height:42px;font-weight:800;letter-spacing:-.02em">' + (tm ? clock() : all ? 'Done' : 'Ready') + '</div><div id="restLabel" style="font-size:15px;line-height:19px;font-weight:700">' + (tm && tm.k === 'rest' ? 'Rest' : all ? '' : it.mins ? 'Easy pace' : 'Set ' + (cur + 1)) + '</div></div>' +
         (all ? '<button type="button" data-act="' + (last ? 'finishWk' : 'nextEx') + '" class="tap" style="margin-left:auto;width:140px;height:56px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;background:#0F1220">' + (last ? 'Finish' : 'Next exercise') + '</button>'
-          : '<button type="button" data-act="add30" aria-label="Add 30 seconds" class="tap" style="margin-left:12px;width:56px;height:56px;border:0;border-radius:50%;font-size:16px;font-weight:700;color:#0F1220;background:rgba(255,255,255,.6)">+30</button>' +
-            '<button type="button" data-act="skip" class="tap" style="margin-left:12px;width:68px;height:56px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;background:#0F1220">Skip</button>') + '</div>';
+          : !tm || tm.k === 'set' ? '<button type="button" data-act="' + (tm ? 'endSet' : 'goSet') + '" class="tap" style="margin-left:auto;width:132px;height:60px;font-size:19px;' + (tm ? 'border:0;border-radius:999px;font-weight:700;color:#FFFFFF;background:#0F1220' : RED) + '">' + (tm ? 'Done' : 'Start') + '</button>'
+          : '<button type="button" data-act="add30" aria-label="Add 30 seconds" class="tap" style="margin-left:auto;width:56px;height:56px;border:0;border-radius:50%;font-size:16px;font-weight:700;color:#0F1220;background:rgba(255,255,255,.6)">+30</button>' +
+            '<button type="button" data-act="skip" class="tap" style="margin-left:8px;width:68px;height:56px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;background:#0F1220">Skip</button>') + '</div>';
     }
     return '<div class="scr" style="background:linear-gradient(180deg,#D8F0FC 0%,#E4EEFD 45%,#C9D8F8 100%)">' +
-      '<img src="' + pic(it.id, S.pose === 'finish') + '" alt="' + e.name + '" class="exi" style="position:absolute;left:45px;top:74px;width:300px;height:300px">' +
+      '<div style="position:absolute;inset:0;padding:108px 14px 22px;display:flex;flex-direction:column"><div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><img id="demo" src="' + pic(it.id, S.pose === 'finish') + '" alt="' + e.name + '" class="exi" style="height:100%;max-height:300px;aspect-ratio:1;object-fit:contain"></div>' + main + '</div>' +
       roundBtn('#today', 'Close workout', icon('M6 6l12 12M18 6 6 18', '#0F1220', 22, 2.3), 16) +
       '<div style="position:absolute;left:78px;top:56px;width:190px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600;' + GL + '">' + arrow('prevEx', 'Exercise before', 'M14.5 5.5 8 12l6.5 6.5', !w.i) + '<span>' + (w.i + 1) + ' of ' + w.items.length + '</span>' + arrow(last ? 'finishWk' : 'nextEx', last ? 'Finish workout' : 'Next exercise', 'M9.5 5.5 16 12l-6.5 6.5') + '</div>' +
       '<a href="#tutorial-' + e.id + '" class="tap" style="position:absolute;left:281px;top:56px;width:93px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:#0F1220;text-decoration:none;' + GL + '">How to</a>' +
-      (w.hurt ? '' : '<button type="button" data-act="hurt" class="tap" style="position:absolute;left:281px;top:114px;width:93px;height:48px;border-radius:999px;font-size:16px;font-weight:700;color:#B31B10;' + GL + '">It hurts</button>') + main + '</div>';
+      (w.hurt ? '' : '<button type="button" data-act="hurt" class="tap" style="position:absolute;left:281px;top:114px;width:93px;height:48px;border-radius:999px;font-size:16px;font-weight:700;color:#B31B10;' + GL + '">It hurts</button>') + '</div>';
   };
   function painWord(n) { return n == 0 ? 'No pain' : n < 4 ? 'Light' : n < 7 ? 'Medium' : 'Strong'; }
   function painSlider(key, n, label) {
@@ -287,7 +355,7 @@ h1,h2,p{margin:0}
   screens.rate = function () {
     var card = 'padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);';
     return '<div class="scr noscroll" style="overflow-y:auto;background:' + LIGHT + '"><div style="padding:80px 14px 40px;display:flex;flex-direction:column;gap:16px">' +
-      '<div style="padding:0 6px"><h1 style="font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Well done</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">Two quick answers, so next time fits you better.</p></div>' +
+      '<div style="padding:0 6px"><h1 style="font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Well done</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">' + (WK.t1 && WK.t0 ? 'You trained for ' + Math.max(1, Math.round((WK.t1 - WK.t0) / 60000)) + ' min. ' : '') + 'Two quick answers, so next time fits you better.</p></div>' +
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">How was the weight?</h2><div role="group" aria-label="How was the weight" style="margin-top:14px;display:flex;gap:8px">' +
       [['easy', 'Easy'], ['good', 'Just right'], ['hard', 'Hard']].map(function (f) { return chip('feel', f[0], f[1], WK.feel === f[0], 'flex:1;padding:0 6px'); }).join('') + '</div></section>' +
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Any pain in a joint, your back or an old injury?</h2><p style="margin:4px 0 10px;font-size:15px;line-height:21px;color:#3B4258">Tired muscles don’t count.</p>' + painSlider('wk', WK.pain, 'Strongest pain today') + '</section>' +
@@ -318,10 +386,10 @@ h1,h2,p{margin:0}
     var chips = S.chat.length ? '' : '<div style="display:flex;flex-wrap:wrap;gap:8px">' + suggest().map(function (q) {
       return '<button type="button" data-act="ask" data-arg="' + q + '" class="tap" style="min-height:44px;padding:10px 16px;border-radius:999px;border:1px solid #FFFFFF;background:rgba(255,255,255,.7);font-size:15px;font-weight:600;color:#2456E6;text-align:left">' + q + '</button>';
     }).join('') + '</div>';
-    return '<div class="scr" style="background:' + LIGHT + '"><div id="chat" class="noscroll" style="position:absolute;left:0;top:0;width:390px;height:674px;overflow-y:auto;padding:60px 14px 16px;display:flex;flex-direction:column;gap:12px">' +
+    return '<div class="scr" style="background:' + LIGHT + '"><div id="chat" class="noscroll" style="position:absolute;left:0;top:0;bottom:170px;width:390px;overflow-y:auto;padding:60px 14px 16px;display:flex;flex-direction:column;gap:12px">' +
       '<h1 style="margin-left:6px;min-height:43px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Coach</h1>' +
       bubble('Hi, I’m your coach. Tell me if a machine is busy, or ask me about weight, form or rest.\n\nPlease keep surgery, pain and other health details in your check-up. It stays on this phone. This chat goes to an AI.', false) + chips + msgs + '</div>' +
-      '<form id="ask" style="position:absolute;left:14px;top:684px;width:362px;height:60px;padding:0 6px 0 21px;border-radius:999px;display:flex;align-items:center;gap:8px;' + GL + '">' +
+      '<form id="ask" style="position:absolute;left:14px;bottom:100px;width:362px;height:60px;padding:0 6px 0 21px;border-radius:999px;display:flex;align-items:center;gap:8px;' + GL + '">' +
       '<label style="flex:1;min-width:0;display:flex"><span class="sr">Message your coach</span><input id="draft" type="text" autocomplete="off" maxlength="500" placeholder="Ask your coach" style="flex:1;min-width:0;height:44px;border:0;outline:none;background:transparent;font:inherit;font-size:17px;color:#0F1220"></label>' +
       '<button type="submit" aria-label="Send" class="tap" style="width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (S.typing ? '#E8A39D' : '#D92316') + '">' + icon('M12 19V5M6 11l6-6 6 6', '#FFFFFF', 22, 2.4) + '</button></form>' +
       tabBar('coach') + '</div>';
@@ -416,6 +484,22 @@ h1,h2,p{margin:0}
       .then(function () { S.typing = false; if (current === 'coach') render('chat'); });
   }
 
+  function weightCard(card, day) {
+    var w = H.weights.slice(-20), chart = '';
+    if (w.length > 1) {
+      var v = w.map(function (x) { return x.kg; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), a = Date.parse(w[0].d), z = Date.parse(w[w.length - 1].d);
+      var pt = w.map(function (x) { return [8 + (z > a ? (Date.parse(x.d) - a) / (z - a) : 1) * 306, hi === lo ? 40 : 72 - (x.kg - lo) / (hi - lo) * 64]; });
+      chart = '<svg width="322" height="80" viewBox="0 0 322 80" role="img" aria-label="Body weight from ' + num(v[0]) + ' kg to ' + num(v[v.length - 1]) + ' kg"><polyline points="' + pt.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ') + '" fill="none" stroke="#2456E6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"></polyline><circle cx="' + pt[pt.length - 1][0].toFixed(1) + '" cy="' + pt[pt.length - 1][1].toFixed(1) + '" r="6" fill="#FFC21A" stroke="#0F1220" stroke-width="2"></circle></svg>' +
+        '<p style="display:flex;justify-content:space-between;font-size:14px;line-height:18px;color:#3B4258"><span>' + day(w[0].d) + ', ' + num(v[0]) + ' kg</span><span>' + day(w[w.length - 1].d) + ', ' + num(v[v.length - 1]) + ' kg</span></p>';
+    }
+    return '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Body weight</h2><div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">' + chart +
+      '<div style="display:flex;align-items:center;gap:10px"><label style="flex:1;min-width:0;display:flex;align-items:center;gap:10px"><span class="sr">Weight today in kg</span><input id="kgNow" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="' + (H.weight ? num(H.weight) : '70') + '" style="' + FIN + 'flex:1;min-width:0"><span style="font-size:16px;color:#3B4258">kg</span></label>' + chip('logKg', '', 'Save today', true, 'height:52px;flex:none;white-space:nowrap') + '</div>' + (S.kgMsg ? note(S.kgMsg) : '') + '</div></section>';
+  }
+  /** One weight for each day. */
+  function logWeight() {
+    var last = H.weights[H.weights.length - 1];
+    if (last && last.d === iso()) last.kg = H.weight; else H.weights.push({ d: iso(), kg: H.weight });
+  }
   screens.progress = function () {
     var log = ST.log, names = {}, best = null, wk = new Date(); wk.setDate(wk.getDate() - dayIdx(wk)); var monday = iso(wk);
     log.forEach(function (l) { l.items.forEach(function (i) { if (i.kg && i.done) (names[i.id] = names[i.id] || []).push({ d: l.date, v: i.kg }); }); });
@@ -438,15 +522,21 @@ h1,h2,p{margin:0}
     var bars = keys.map(function (k) {
       return '<div style="height:20px;display:flex;align-items:center;gap:10px"><span style="width:82px;font-size:16px">' + k + '</span><span style="width:196px;height:16px;border-radius:999px;background:#E3EBFD;overflow:hidden"><span class="bar" style="display:block;height:16px;border-radius:999px;width:' + Math.round(196 * sets[k] / top) + 'px;background:#2456E6"></span></span><span style="width:24px;text-align:right;font-size:16px;font-weight:700">' + sets[k] + '</span></div>';
     }).join('');
+    var run = P.streak(log, iso()).now, medals = P.badges(log).map(function (b) {
+      var got = b.got || ST.badges[b.id];
+      return '<li style="display:flex;flex-direction:column;align-items:center;text-align:center"><span style="width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (got ? '#FFC21A' : '#EEF2FD') + '">' + icon('M8 4h8v5a4 4 0 0 1-8 0zM8 5.5H4.5V7A3 3 0 0 0 8 10M16 5.5h3.5V7a3 3 0 0 1-3.5 3M12 13v4M8.5 20h7M10 17h4', got ? '#0F1220' : '#8A93AE', 28, 1.9) + '</span><b style="margin-top:6px;font-size:14px;line-height:18px">' + b.name + '</b><span style="font-size:13px;line-height:18px;color:#3B4258">' + (got ? 'Won' + (ST.badges[b.id] ? ' ' + day(ST.badges[b.id]) : '') : b.have + ' of ' + b.need) + '</span></li>';
+    }).join('');
     var W = H.weights, dw = W.length > 1 ? W[W.length - 1].kg - W[0].kg : null;
     var past = log.slice(-6).reverse().map(function (l) {
-      return '<li style="padding:10px 0;border-top:1px solid #E3EBFD;font-size:16px;line-height:22px"><span style="display:flex;justify-content:space-between;gap:10px"><b>' + l.name + '</b><span>' + day(l.date) + '</span></span><span style="font-size:15px;color:#3B4258">Pain ' + l.pain + ' of 10' + (l.next ? ', next day: ' + { same: 'same or better', more: 'a bit more pain', worse: 'much more pain' }[l.next] : '') + '</span></li>';
+      return '<li style="padding:10px 0;border-top:1px solid #E3EBFD;font-size:16px;line-height:22px"><span style="display:flex;justify-content:space-between;gap:10px"><b>' + l.name + '</b><span>' + day(l.date) + '</span></span><span style="font-size:15px;color:#3B4258">' + (l.secs ? Math.max(1, Math.round(l.secs / 60)) + ' min, pain ' : 'Pain ') + l.pain + ' of 10' + (l.next ? ', next day: ' + { same: 'same or better', more: 'a bit more pain', worse: 'much more pain' }[l.next] : '') + '</span></li>';
     }).join('');
     var card = 'margin:14px 14px 0;padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);';
     return '<div class="scr" style="background:' + LIGHT + '"><div class="noscroll" style="position:absolute;inset:0;overflow-y:auto;padding-bottom:110px"><h1 style="margin:60px 20px 14px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Progress</h1>' +
       '<section aria-label="Weight lifted" style="margin:0 14px;border-radius:42px;overflow:hidden;background:' + BLUE + ';box-shadow:0 18px 40px rgba(18,48,166,.25);color:#FFFFFF">' + hero + '</section>' +
       '<div style="margin:14px 14px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">' + tile(log.length, 'workouts') + tile(log.filter(function (l) { return l.date >= monday; }).length, 'this week') + tile(dw == null ? (H.weight ? num(H.weight) + ' kg' : '–') : (dw > 0 ? '+' : dw < 0 ? '−' : '') + num(Math.abs(dw)) + ' kg', 'weight') + '</div>' +
+      '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Achievements</h2><p style="margin-top:2px;font-size:15px;line-height:20px;color:#3B4258">' + (run > 1 ? run + ' weeks in a row. Keep going.' : 'Come back each week to win them.') + '</p><ul style="list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 8px">' + medals + '</ul></section>' +
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Sets this week</h2>' + (bars ? '<div style="margin-top:14px;display:flex;flex-direction:column;gap:14px">' + bars + '</div>' : '<p style="margin-top:6px;font-size:16px;line-height:22px;color:#3B4258">No sets yet this week.</p>') + '</section>' +
+      weightCard(card, day) +
       (past ? '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Last workouts</h2><ul style="list-style:none;margin:12px 0 0;padding:0">' + past + '</ul></section>' : '') +
       '</div>' + tabBar('progress') + '</div>';
   };
@@ -475,6 +565,12 @@ h1,h2,p{margin:0}
     }
     return null;
   }
+  /** ", in 2 h 10 min" on a gym day, before the workout. */
+  function soon() {
+    var m = Math.ceil((sessionOn(new Date()) - new Date()) / 60000);
+    return !SCH.days[dayIdx(new Date())] || m < 1 ? '' : ', in ' + (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60 ? m % 60 + ' min' : '');
+  }
+  function won() { var n = P.badges(ST.log).filter(function (b) { return ST.badges[b.id] === iso(); }); return n.length ? '<b>New achievement: ' + n.map(function (b) { return b.name.toLowerCase(); }).join(', ') + '.</b><br>' : ''; }
   function nextPill() {
     var n = nextSession();
     var label = n ? (n.today ? 'Today' : DAY_SHORT[n.i]) + ' ' + fmtTime() : 'Set your days';
@@ -499,9 +595,10 @@ h1,h2,p{margin:0}
       return '<button type="button" data-act="lead" data-arg="' + l[0] + '" aria-pressed="' + on + '" class="tap" style="flex:1;height:46px;border:0;border-radius:999px;font-size:15px;font-weight:600;color:#0F1220;background:' + (on ? '#FFFFFF' : 'transparent') + ';box-shadow:' + (on ? '0 4px 12px rgba(18,48,166,.14)' : 'none') + '">' + l[1] + '</button>';
     }).join('');
     var on = SCH.notify && 'Notification' in window && Notification.permission === 'granted';
-    var note = MSG.notify || (isIOS() && !standalone()
+    var info = MSG.notify || (isIOS() && !standalone()
       ? 'On iPhone, first tap Share, then Add to Home Screen, and open EasyFit from your Home Screen.'
-      : (on ? 'You get a reminder ' + leadText() + ' each workout while EasyFit is open or in the background.' : 'Get a reminder ' + leadText() + ' each workout.'));
+      : (on ? (SCH.push ? 'On. You get a reminder ' + (hm()[0] * 60 + hm()[1] - 480 > SCH.lead ? 'at 8 in the morning and ' : '') + leadText() + ' each workout, even when EasyFit is closed.'
+        : 'On, but only while EasyFit is open. ' + ({ login: 'Log in below to get reminders when it is closed too.', not_set_up: 'Closed-app reminders are not set up yet (the README shows how).', offline: 'Connect to the internet once to get them when it is closed too.' }[SCH.pushWhy] || 'For the rest, use your calendar.')) : 'Get a reminder ' + leadText() + ' each workout.'));
     var card = 'flex:none;padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);';
     return '<div class="scr noscroll" style="overflow-y:auto;background:' + LIGHT + '">' +
       roundBtn('#today', 'Back to today', icon('M14.5 5.5 8 12l6.5 6.5', '#0F1220', 22, 2.2), 16) +
@@ -515,17 +612,39 @@ h1,h2,p{margin:0}
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Remind me</h2>' +
       '<div role="group" aria-label="Reminder time" style="margin-top:12px;height:56px;padding:5px;border-radius:999px;display:flex;background:#EEF2FD">' + leads + '</div>' +
       '<p style="margin-top:8px;font-size:15px;line-height:20px;color:#3B4258">' + (SCH.lead ? 'before each workout' : 'when each workout starts') + '</p></section>' +
-      '<section style="' + card + 'display:flex;align-items:center;gap:14px"><div style="flex:1"><h2 id="notifyLabel" style="font-size:17px;line-height:22px;font-weight:700">Phone notifications</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">' + esc(note) + '</p></div>' +
+      '<section style="' + card + 'display:flex;align-items:center;gap:14px"><div style="flex:1"><h2 id="notifyLabel" style="font-size:17px;line-height:22px;font-weight:700">Phone notifications</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">' + esc(info) + '</p></div>' +
       '<button type="button" role="switch" aria-checked="' + on + '" aria-labelledby="notifyLabel" data-act="notify" class="tap" style="width:56px;height:34px;flex:none;border:0;border-radius:999px;padding:3px;display:flex;justify-content:' + (on ? 'flex-end' : 'flex-start') + ';background:' + (on ? '#2456E6' : '#C9D2EA') + '"><span style="width:28px;height:28px;border-radius:50%;background:#FFFFFF;box-shadow:0 2px 6px rgba(0,0,0,.2)"></span></button></section>' +
       '<button type="button" data-act="ics" class="tap" style="height:56px;flex:none;gap:10px;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.25)">' + icon('M5 5.5h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1zM4 10h16M8.5 3.5v4M15.5 3.5v4', '#FFFFFF', 20, 2.2) + 'Add to my calendar</button>' +
-      '<p style="text-align:center;font-size:15px;line-height:21px;color:#3B4258">' + esc(MSG.cal || 'Your calendar reminds you ' + leadText() + ' each workout, even when EasyFit is closed.') + '</p>' +
+      '<p style="text-align:center;font-size:15px;line-height:21px;color:#3B4258">' + esc(SCH.cal && SCH.cal !== calKey() ? 'Your days or time changed. Add them to your calendar again, and delete the old ones there.' : MSG.cal || 'The best reminder: your calendar tells you in the morning and ' + leadText() + ' each workout, even when EasyFit is closed.') + '</p>' +
+      '<section style="' + card + '">' + nameField() + '</section>' +
       '<section style="' + card + 'display:flex;align-items:center;gap:14px"><div style="flex:1;min-width:0"><h2 style="font-size:17px;line-height:22px;font-weight:700">Account</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (AUTH.session ? esc(AUTH.session.email) : 'Not logged in') + '</p></div>' +
       '<button type="button" data-act="' + (AUTH.session ? 'logout' : 'toLogin') + '" class="tap" style="height:44px;flex:none;padding:0 18px;border:0;border-radius:999px;background:#EEF2FD;font-size:16px;font-weight:700;color:#2456E6">' + (AUTH.session ? 'Log out' : 'Log in') + '</button></section>' +
-      '<section style="' + card + '"><h2 style="font-size:17px;line-height:22px;font-weight:700">Your data</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">Your body, check-up and workouts are saved only on this phone. If you clear Safari or Chrome data, they are gone.</p>' +
+      '<section style="' + card + '"><h2 style="font-size:17px;line-height:22px;font-weight:700">Your data</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">Your body, check-up and workouts are saved only on this phone. If you turn on closed-app reminders, the server keeps your gym days, time and time zone. If you clear Safari or Chrome data, they are gone. Save a backup now and then, or to move to a new phone.</p><div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">' + chip('backup', '', 'Save a backup', false) + chip('pickBackup', '', 'Restore', false) + '</div>' +
+      (S.bak ? '<div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">' + note('This backup has ' + S.bak.training.log.length + ' workouts. It replaces what is on this phone now.') + redBtn('restore', 'Replace my data') + '</div>' : S.bakMsg ? '<div style="margin-top:12px">' + note(S.bakMsg) + '</div>' : '') +
       '<button type="button" data-act="wipe" class="tap" style="margin-top:12px;height:44px;padding:0 18px;border:0;border-radius:999px;background:' + (S.wipe ? '#D92316' : '#EEF2FD') + ';font-size:16px;font-weight:700;color:' + (S.wipe ? '#FFFFFF' : '#B31B10') + '">' + (S.wipe ? 'Tap again to delete' : 'Delete my data') + '</button></section>' +
       '</div></div>';
   };
 
+  function saveBackup() {
+    var data = { app: 'easyfit', v: 1, health: H, training: ST, saved: S.saved, schedule: { days: SCH.days, time: SCH.time, lead: SCH.lead } }, name = 'easyfit-backup-' + iso() + '.json';
+    var file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+    var say = function (t) { S.bakMsg = t; if (current === 'schedule') render(false); };
+    var ok = 'Backup made. Keep it private: it has your health answers in it.';
+    // iPhone: the share sheet has "Save to Files".
+    if (isIOS() && navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file] }).then(function () { say(ok); }, function (e) { if (e.name !== 'AbortError') say('That didn’t work. Try again.'); }); return; }
+    var a = document.createElement('a'), url = URL.createObjectURL(file); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000); say(ok);
+  }
+  function pickBackup() {
+    var i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.id = 'bakFile'; i.style.display = 'none';
+    var old = document.getElementById('bakFile'); if (old) old.remove();
+    i.onchange = function () {
+      var f = i.files[0]; i.remove(); if (!f) return;
+      (f.size > 5e6 ? Promise.reject() : f.text()).then(function (t) { S.bak = P.readBackup(JSON.parse(t)); }).catch(function () { S.bak = null; }).then(function () { S.bakMsg = S.bak ? '' : 'This is not an EasyFit backup, or it is damaged. Nothing changed.'; if (current === 'schedule') render(false); });
+    };
+    document.body.appendChild(i); i.click();
+  }
+  function calKey() { return [SCH.days, SCH.time, SCH.lead].join(); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function icsLocal(d) { return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00'; }
   function downloadCalendar() {
@@ -536,20 +655,24 @@ h1,h2,p{margin:0}
       if (!on) return;
       var d = new Date(now); d.setDate(now.getDate() + ((i - dayIdx(now) + 7) % 7));
       var start = sessionOn(d), end = new Date(start.getTime() + (planFor(routineFor(i)).mins || 60) * 60000);
-      L.push('BEGIN:VEVENT', 'UID:easyfit-' + ICS_DAY[i] + '-' + stamp + '@easyfit', 'DTSTAMP:' + stamp,
+      L.push('BEGIN:VEVENT', 'UID:easyfit-' + ICS_DAY[i] + '@easyfit', 'SEQUENCE:' + Math.floor(now / 60000), 'DTSTAMP:' + stamp,
         'DTSTART:' + icsLocal(start), 'DTEND:' + icsLocal(end), 'RRULE:FREQ=WEEKLY;BYDAY=' + ICS_DAY[i],
         'SUMMARY:EasyFit: ' + routineFor(i), 'DESCRIPTION:Open EasyFit to start.',
-        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:EasyFit: ' + routineFor(i), 'TRIGGER:-PT' + SCH.lead + 'M', 'END:VALARM', 'END:VEVENT');
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:EasyFit: ' + routineFor(i), 'TRIGGER:-PT' + SCH.lead + 'M', 'END:VALARM');
+      // And one at 8 in the morning: you have a workout today.
+      var early = hm()[0] * 60 + hm()[1] - 480;
+      if (early > SCH.lead) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:EasyFit today at ' + fmtTime() + ': ' + routineFor(i), 'TRIGGER:-PT' + early + 'M', 'END:VALARM');
+      L.push('END:VEVENT');
     });
     L.push('END:VCALENDAR');
     var url = URL.createObjectURL(new Blob([L.join('\r\n') + '\r\n'], { type: 'text/calendar' }));
     var a = document.createElement('a'); a.href = url; a.download = 'easyfit-routine.ics';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-    MSG.cal = 'Calendar file ready. Open it and tap Add All to save your routine.';
+    MSG.cal = 'Calendar file ready. Open it and tap Add All to save your routine.'; SCH.cal = calKey(); saveSch();
   }
   function toggleNotify() {
-    if (SCH.notify) { SCH.notify = false; MSG.notify = ''; saveSch(); render(false); return; }
+    if (SCH.notify) { SCH.notify = false; MSG.notify = ''; saveSch(); stopPush(); render(false); return; }
     if (!('Notification' in window)) {
       MSG.notify = isIOS() ? 'On iPhone, first tap Share, then Add to Home Screen, and open EasyFit from your Home Screen.' : 'This browser cannot show notifications.';
       render(false); return;
@@ -557,20 +680,78 @@ h1,h2,p{margin:0}
     Notification.requestPermission().then(function (p) {
       SCH.notify = p === 'granted';
       MSG.notify = p === 'granted' ? '' : 'Notifications are blocked. Turn them on for EasyFit in your phone Settings.';
-      saveSch(); render(false);
+      saveSch(); render(false); syncPush();
     });
   }
+  // ---- Reminders when EasyFit is closed: the server knows only the days, the time and the time zone ----
+  function canPush() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'granted'; }
+  function pushRow(method, query, body, token) {
+    return (token ? Promise.resolve(token) : freshToken()).then(function (t) {
+      if (!t) throw { code: AUTH.session ? 'offline' : 'login' };
+      return config().then(function (c) {
+        if (!c) throw { code: NONET ? 'offline' : 'not_set_up' };
+        return fetch(c.url.replace(/\/$/, '') + '/rest/v1/reminders' + query, { method: method, keepalive: true, headers: { apikey: c.anon, authorization: 'Bearer ' + t, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' }, body: body ? JSON.stringify(body) : undefined })
+          .catch(function () { throw { code: 'offline' }; }).then(function (r) { if (!r.ok) throw { code: r.status === 404 ? 'not_set_up' : 'failed' }; });
+      });
+    });
+  }
+  function savePushText() {
+    var days = SCH.days.map(function (on, i) { return on ? routineFor(i) : ''; });
+    return caches.open('push-data').then(function (c) { return c.put('push.json', new Response(JSON.stringify({ days: days, at: fmtTime(), lead: SCH.lead }))); });
+  }
+  function pushSub(reg) {
+    return reg.pushManager.getSubscription().then(function (old) {
+      return old || fetch('api/push', { cache: 'no-store' }).catch(function () { throw { code: 'offline' }; }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function (e) { if (e && e.code) throw e; return {}; }).then(function (k) {
+        if (!k.key) throw { code: 'not_set_up' };
+        var raw = atob(k.key.replace(/-/g, '+').replace(/_/g, '/')), key = new Uint8Array(raw.length);
+        for (var i = 0; i < raw.length; i++) key[i] = raw.charCodeAt(i);
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      });
+    });
+  }
+  /** Send the schedule to the server, after it changed or when the app opens. Offline: the last one stays. */
+  function syncPush() {
+    clearTimeout(syncPush.t);
+    syncPush.t = setTimeout(function () {
+      if (!SCH.notify || !canPush()) return;
+      var set = function (on, why) { SCH.push = on; SCH.pushWhy = why || ''; saveSch(); if (current === 'schedule') render(false); };
+      if (!AUTH.session) return set(false, 'login');
+      var today = ST.log.some(function (l) { return l.date === iso(); }) ? iso() : null;
+      savePushText().then(function () { return navigator.serviceWorker.ready; }).then(pushSub).then(function (sub) {
+        if (!SCH.notify || !AUTH.session) return sub.unsubscribe(); // turned off or logged out while waiting
+        return pushRow('POST', '?on_conflict=endpoint', { endpoint: sub.endpoint, days: SCH.days.map(function (on, i) { return on ? i + 1 : 0; }).filter(Boolean), mins: hm()[0] * 60 + hm()[1], lead: SCH.lead, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, skip: today })
+          .then(function () { syncPush.again = false; set(true); });
+      }).catch(function (e) { if (!e || e.code !== 'offline') set(false, e && e.code || 'failed'); else if (!SCH.push) set(false, 'offline');
+        // The phone's push service can fail the first time: try once more.
+        if ((!e || !e.code || e.code === 'failed') && !syncPush.again) { syncPush.again = true; setTimeout(syncPush, 5000); }
+      });
+    }, 800);
+  }
+  /** Stop the closed-app reminders on this phone. Ends within 3 seconds, also with a bad connection. */
+  function stopPush() {
+    clearTimeout(syncPush.t);
+    if (!SCH.push || !('serviceWorker' in navigator)) return Promise.resolve();
+    SCH.push = false; SCH.pushWhy = ''; saveSch();
+    var token = AUTH.session && AUTH.session.access; // logging out clears it before the answer comes
+    var job = navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) return;
+      return Promise.all([sub.unsubscribe(), pushRow('DELETE', '?endpoint=eq.' + encodeURIComponent(sub.endpoint), null, token)]);
+    }).catch(function () {});
+    return Promise.race([job, new Promise(function (ok) { setTimeout(ok, 3000); })]);
+  }
   function checkReminder() {
+    if (SCH.push) return; // the server sends them
     if (!SCH.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
     var now = new Date(), i = dayIdx(now);
     if (!SCH.days[i]) return;
     var at = new Date(sessionOn(now).getTime() - SCH.lead * 60000);
     var key = now.toDateString();
-    if (SCH.fired === key || now < at || now - at > 10 * 60000) return;
+    if (SCH.fired === key || now < at || now - sessionOn(now) > 10 * 60000) return;
+    if (WK && WK.date === iso() || ST.log.some(function (l) { return l.date === iso(); })) return;
     SCH.fired = key; saveSch();
     var title = 'EasyFit: ' + routineFor(i);
-    var opts = { body: (SCH.lead ? 'Starts at ' + fmtTime() + '. Time to get ready.' : 'Time to train. Tap to start.'), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'easyfit-reminder', data: { url: './#today' } };
-    if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(function (r) { r.showNotification(title, opts); });
+    var opts = { body: (now < sessionOn(now) ? 'You have a workout today at ' + fmtTime() + '. Time to get ready.' : 'Time to train. Tap to start.'), icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'easyfit-reminder', data: { url: './#today' } };
+    if (navigator.serviceWorker) navigator.serviceWorker.ready.then(function (r) { r.showNotification(title, opts); });
     else try { new Notification(title, opts); } catch (e) {}
   }
 
@@ -581,20 +762,20 @@ h1,h2,p{margin:0}
   var MIN_PASSWORD = 6;
   function freshL() { return { mode: AUTH.hadAccount ? 'have' : 'new', email: (AUTH.session && AUTH.session.email) || AUTH.lastEmail || '', password: '', show: false, busy: false, msg: '', forgot: false, sent: false, code: '', newPw: '', codeOk: false }; }
   var L = freshL();
-  var CFG = null;
+  var CFG = null, NONET = false;
   function looksLikeEmail(t) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.trim()); }
   function needsLogin() { return !AUTH.session && !AUTH.localOnly; }
   function config() {
     if (CFG) return Promise.resolve(CFG);
     return fetch('api/config', { cache: 'no-store' })
-      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (r) { NONET = false; return r.ok ? r.json() : {}; }, function () { NONET = true; return {}; })
       .catch(function () { return {}; })
       .then(function (c) { if (c && c.url && c.anon) CFG = c; return CFG; });
   }
   /** Call Supabase Auth. Rejects with { code } so the message can stay gentle. */
   function sb(path, body, token, method) {
     return config().then(function (c) {
-      if (!c) throw { code: 'not_set_up' };
+      if (!c) throw { code: NONET ? 'offline' : 'not_set_up' };
       var h = { apikey: c.anon, 'content-type': 'application/json' };
       if (token) h.authorization = 'Bearer ' + token;
       return fetch(c.url.replace(/\/$/, '') + '/auth/v1/' + path, { method: method || 'POST', headers: h, body: body ? JSON.stringify(body) : undefined })
@@ -627,9 +808,32 @@ h1,h2,p{margin:0}
   function keep(d) {
     if (!d || !d.access_token) return false;
     var email = (d.user && d.user.email) || L.email.trim();
+    if (AUTH.localOnly || AUTH.fromPhone) adopt(email);
+    AUTH.fromPhone = false;
     AUTH.session = { access: d.access_token, refresh: d.refresh_token, exp: Date.now() + (d.expires_in || 3600) * 1000, email: email };
-    AUTH.localOnly = false; AUTH.hadAccount = true; AUTH.lastEmail = email; saveAuth(); loadMe();
+    AUTH.localOnly = false; AUTH.hadAccount = true; AUTH.lastEmail = email; saveAuth(); loadMe(); if (!SCH.push) syncPush();
     return true;
+  }
+  /** What was saved on this phone without an account goes to the new account, if it is still empty. */
+  function adopt(email) {
+    try {
+      if (localStorage.getItem('easyfit-health:' + email) || !localStorage.getItem('easyfit-health:phone')) return;
+      ['health', 'training', 'extra', 'workout', 'saved'].forEach(function (k) {
+        var v = localStorage.getItem('easyfit-' + k + ':phone');
+        if (v) { localStorage.setItem('easyfit-' + k + ':' + email, v); localStorage.removeItem('easyfit-' + k + ':phone'); }
+      });
+    } catch (e) {}
+  }
+  /** Links in Supabase's emails come back here with the login, or an error, after the #. */
+  function emailLink() {
+    var q = new URLSearchParams(location.hash.slice(1)), t = q.get('access_token'), email = '';
+    if (!t && !q.get('error_code') && !q.get('error')) return;
+    history.replaceState(null, '', '#login');
+    if (!t) { L = freshL(); L.mode = 'have'; L.forgot = true; L.msg = 'That link is too old, or was already used. Ask for a new code.'; return; }
+    try { email = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''; } catch (e) {}
+    if (!email || !keep({ access_token: t, refresh_token: q.get('refresh_token'), expires_in: +q.get('expires_in'), user: { email: email } })) return;
+    L = freshL();
+    if (q.get('type') === 'recovery') { L.forgot = L.sent = L.codeOk = true; }
   }
   /** A login token that is still good (renewed when it is about to run out), or null. */
   function freshToken() {
@@ -637,7 +841,7 @@ h1,h2,p{margin:0}
     if (!s0) return Promise.resolve(null);
     if (Date.now() < s0.exp - 60000) return Promise.resolve(s0.access);
     return sb('token?grant_type=refresh_token', { refresh_token: s0.refresh })
-      .then(function (d) { return keep(d) ? AUTH.session.access : null; })
+      .then(function (d) { return AUTH.session === s0 && keep(d) ? AUTH.session.access : null; })
       .catch(function (e) { if (e && e.status >= 400 && e.status < 500) { AUTH.session = null; saveAuth(); } return null; });
   }
   function authStop(msg) { L.busy = false; L.msg = msg || ''; if (current === 'login') render(false); }
@@ -662,7 +866,7 @@ h1,h2,p{margin:0}
     if (L.busy) return;
     if (!looksLikeEmail(L.email)) return authStop('Type your email first, like name@example.com.');
     L.busy = true; L.msg = ''; render(false);
-    sb('recover', { email: L.email.trim() }).then(function () { L.sent = true; L.code = ''; authStop(''); }, function (e) { authStop(gentle(e)); });
+    sb('recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { email: L.email.trim() }).then(function () { L.sent = true; L.code = ''; authStop(''); }, function (e) { authStop(gentle(e)); });
   }
   function saveNewPassword() {
     if (L.busy) return;
@@ -677,7 +881,9 @@ h1,h2,p{margin:0}
   }
   function logOut() {
     var t = AUTH.session && AUTH.session.access;
-    if (t) sb('logout', null, t).catch(function () {});
+    // First take this phone off the reminder list: that still needs the login.
+    var off = stopPush();
+    if (t) off.then(function () { sb('logout', null, t).catch(function () {}); });
     AUTH.session = null; AUTH.localOnly = false; saveAuth(); S.chat = [];
     L = freshL(); location.hash = '#login';
   }
@@ -694,8 +900,13 @@ h1,h2,p{margin:0}
     ST = read('training', { lift: {}, log: [], easier: false, hurt: {}, physio: '' });
     X = read('extra', { date: '', add: [] });
     WK = read('workout', {}); if (!WK.items) WK = null;
+    S.saved = read('saved', {});
+    ST.notes = ST.notes || {};
+    if (!ST.badges) { ST.badges = {}; award(); }
     CK = { step: 0, raw: {} };
   }
+  /** Keep the day each achievement was won. */
+  function award() { ST.log.forEach(function (l, i) { P.badges(ST.log.slice(0, i + 1)).forEach(function (b) { if (b.got && !ST.badges[b.id]) ST.badges[b.id] = l.date; }); }); }
   function saveH() { write('health', H); }
   function saveST() { write('training', ST); }
   function saveWK() { write('workout', WK); }
@@ -751,23 +962,24 @@ h1,h2,p{margin:0}
     if (todayState() !== 'plan') return false;
     var p = todayPlan();
     if (!p.items.length) return false;
-    WK = { date: iso(), name: p.name, items: p.items.map(withSets), i: 0, feel: '', pain: 0 }; S.rem = 0; saveWK();
+    WK = { date: iso(), name: p.name, items: p.items.map(withSets), i: 0, feel: '', pain: 0, t0: Date.now(), tm: null }; saveWK();
     return true;
   }
   function endWorkout() {
-    WK.hurt = false; S.rem = 0;
+    WK.hurt = false; WK.tm = null; WK.t1 = Date.now();
     if (!WK.items.concat(WK.gone || []).some(function (i) { return i.sd.some(Boolean); })) { WK = null; saveWK(); location.hash = '#today'; return; }
     WK.finish = true; S.msg = ''; saveWK(); location.hash = '#rate';
   }
   function saveWorkout() {
     var c = chk();
     var e = { date: WK.date, name: WK.name, feel: WK.feel, pain: WK.pain, base: c.baseline, items: WK.items.concat(WK.gone || []).map(function (i) { return { id: i.id, kg: i.kg, sets: i.sets, mins: i.mins, done: i.sd.filter(Boolean).length }; }).filter(function (i) { return i.done; }) };
+    var secs = Math.round((WK.t1 - WK.t0) / 1000); if (secs > 0 && secs < 4 * 3600) e.secs = secs;
     e.ask = c.limited || e.pain > 0;
     e.bad = P.tooMuch(e, c);
     ST.log.push(e); if (ST.log.length > 300) ST.log.shift();
     // With a limit or some pain, weights only go up after a good next day.
     if (!e.ask || e.bad) { var a = P.adapt(e, H, c, ST); ST.lift = a.lift; ST.easier = a.easier; }
-    saveST(); WK = null; saveWK(); X = { date: '', add: [] }; write('extra', X);
+    award(); saveST(); syncPush(); WK = null; saveWK(); X = { date: '', add: [] }; write('extra', X);
   }
   function nextDay(v) {
     var e = ST.log[ST.log.length - 1], c = chk(), was = e.bad; e.next = v; e.nextOn = iso(); e.bad = P.tooMuch(e, c);
@@ -790,7 +1002,8 @@ h1,h2,p{margin:0}
       return;
     }
     var f = el.dataset.f; CK.msg = '';
-    if (f === 'note') H.report.note = el.value.slice(0, 600);
+    if (f === 'name') H.name = el.value.trim();
+    else if (f === 'note') H.report.note = el.value.slice(0, 600);
     else if (f === 'report.date') H.report.date = el.value;
     else if (f.indexOf('surg.') === 0) H.surgeries.forEach(function (s) { if (s.area === f.slice(5)) s.date = el.value; });
     else {
@@ -820,6 +1033,7 @@ h1,h2,p{margin:0}
     var d = FIELDS[f], v = CK.raw[f] != null ? CK.raw[f] : getF(f) == null ? '' : num(getF(f));
     return '<label style="display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:17px;line-height:22px">' + d[0] + '</span><input data-f="' + f + '" type="text" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="' + (ph || '') + '" value="' + esc(v) + '" style="' + FIN + 'width:104px;text-align:right"><span style="width:40px;font-size:16px;color:#3B4258">' + d[1] + '</span></label>';
   }
+  function nameField() { return '<label style="display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:17px;line-height:22px">Your name</span><input data-f="name" type="text" autocomplete="given-name" maxlength="20" placeholder="First name" value="' + esc(H.name || '') + '" style="' + FIN + 'width:190px;font-size:17px"></label>'; }
   function wrapChips(h) { return '<div style="display:flex;flex-wrap:wrap;gap:8px">' + h + '</div>'; }
   function yesNo(act, v) { return '<div style="display:flex;gap:8px">' + chip(act, 'no', 'No', v === 'no', 'flex:1') + chip(act, 'yes', 'Yes', v === 'yes', 'flex:1') + '</div>'; }
   function areaChips(act, list) { return wrapChips(Object.keys(P.AREAS).map(function (a) { return chip(act, a, P.AREAS[a], list.some(function (x) { return x.area === a; })); }).join('')); }
@@ -827,7 +1041,7 @@ h1,h2,p{margin:0}
   screens.check = function () {
     var s = CK.step, body;
     var head = [['Your body', 'Your numbers stay on this phone.'], ['Your bilan', 'Your check-up results. No bilan yet? Tap Continue and add it later.'], ['Your health', 'Answer for today. EasyFit uses this to leave out exercises that could be bad for you.']][s];
-    if (s === 0) body = ckCard('Your numbers', '', numField('weight', '70') + numField('height', '170') + numField('age', '30')) +
+    if (s === 0) body = ckCard('About you', '', nameField() + numField('weight', '70') + numField('height', '170') + numField('age', '30')) +
       ckCard('How long have you trained at a gym?', '', wrapChips([['new', 'I’m new'], ['some', 'A few months'], ['regular', 'Over a year']].map(function (x) { return chip('exp', x[0], x[1], H.exp === x[0]); }).join(''))) +
       ckCard('Your limit', 'EasyFit never goes above this weight. 15 kg is a good start.', numField('limitKg', '15'));
     if (s === 1) body = ckCard('Body scan', 'Copy the numbers from your scale or gym scan. Leave empty what you don’t have.', numField('scan.fat') + numField('scan.muscle') + numField('scan.water')) +
@@ -859,7 +1073,7 @@ h1,h2,p{margin:0}
     if (need) { render(false); var sc = phone.firstElementChild; sc.scrollTop = sc.scrollHeight; return; }
     if (CK.step < 2) { CK.step++; render(true); phone.firstElementChild.scrollTop = 0; return; }
     var last = H.weights[H.weights.length - 1];
-    if (!last || last.kg !== H.weight) { if (last && last.d === iso()) last.kg = H.weight; else H.weights.push({ d: iso(), kg: H.weight }); }
+    if (!last || last.kg !== H.weight) logWeight();
     H.painOn = iso(); CK = { step: 0, raw: {} };
     var c = chk();
     if (!H.days && !SCH.saved) { SCH.days = P.bestDays(H, c); saveSch(); }
@@ -909,7 +1123,7 @@ h1,h2,p{margin:0}
     } else {
       body = '<form id="reset" novalidate style="display:flex;flex-direction:column;gap:12px">' +
         (!L.sent ? emailIn + msg + '<button type="submit" class="tap" style="' + main + '">' + (L.busy ? 'Sending…' : 'Email me a code') + '</button>'
-          : (!L.codeOk ? '<p style="font-size:16px;line-height:22px;color:#FFFFFF;text-align:center">If ' + esc(L.email.trim()) + ' has an account, a code is on its way. Look in spam too.</p>' +
+          : (!L.codeOk ? '<p style="font-size:16px;line-height:22px;color:#FFFFFF;text-align:center">If ' + esc(L.email.trim()) + ' has an account, an email is on its way. Type its code here, or tap its link. Look in spam too.</p>' +
               '<label style="display:block"><span class="sr">Code from the email</span><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email" value="' + esc(L.code) + '" style="' + field + 'letter-spacing:.08em"></label>' : '') +
             '<label style="display:block"><span class="sr">New password</span><input id="npw" type="password" autocomplete="new-password" autocapitalize="none" maxlength="72" placeholder="New password (' + MIN_PASSWORD + '+ characters)" value="' + esc(L.newPw) + '" style="' + field + '"></label>' +
             msg + '<button type="submit" class="tap" style="' + main + '">' + (L.busy ? 'Saving…' : 'Save and log in') + '</button>' +
@@ -919,7 +1133,7 @@ h1,h2,p{margin:0}
     return '<div class="scr noscroll" style="overflow-y:auto;background:' + BLUE + ';color:#FFFFFF">' + rings(-35, 40, 460, 300) +
       '<div style="position:relative;min-height:100%;padding:64px 24px 36px;display:flex;flex-direction:column;justify-content:center;gap:14px">' +
       '<div style="align-self:center;width:132px;height:132px;flex:none;border-radius:34px;padding:6px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.7);box-shadow:0 0 60px rgba(255,255,255,.35),0 18px 40px rgba(6,19,79,.35)">' +
-      '<img src="icons/icon-512.png?v=2" alt="" width="118" height="118" style="display:block;width:118px;height:118px;border-radius:28px"></div>' +
+      '<img src="icons/icon-192.png?v=2" alt="" width="118" height="118" style="display:block;width:118px;height:118px;border-radius:28px"></div>' +
       '<h1 style="margin-top:8px;font-size:34px;line-height:40px;font-weight:800;letter-spacing:-.02em;text-align:center">Welcome to EasyFit</h1>' +
       '<p style="align-self:center;max-width:310px;font-size:17px;line-height:24px;color:rgba(255,255,255,.92);text-align:center">' + sub + '</p>' +
       '<div style="margin-top:10px;display:flex;flex-direction:column;gap:12px">' + body + '</div>' +
@@ -936,7 +1150,8 @@ h1,h2,p{margin:0}
     if (name === 'workout' && !workout()) { name = 'today'; history.replaceState(null, '', '#today'); }
     if (name === 'rate' && !(WK && WK.finish)) { name = 'today'; history.replaceState(null, '', '#today'); }
     if (name === 'result' && P.missing(H)) { name = 'check'; history.replaceState(null, '', '#check'); }
-    if (name !== 'schedule') S.wipe = false;
+    if (name !== 'schedule') { S.wipe = false; S.bak = null; S.bakMsg = ''; }
+    if (name !== 'progress') S.kgMsg = '';
     if (!screens[name]) name = 'goal';
     // Nobody logged in yet: the login page comes first. (The reset code logs you in: stay until the new password is saved.)
     if (name !== 'login' && needsLogin()) { name = 'login'; history.replaceState(null, '', '#login'); }
@@ -944,13 +1159,14 @@ h1,h2,p{margin:0}
     var keepScroll = !animate && phone.firstElementChild ? (phone.querySelector('.scr.noscroll, .scr > .noscroll') || {}).scrollTop : 0;
     phone.innerHTML = screens[name]();
     var root = phone.firstElementChild;
+    document.body.style.background = window.innerWidth <= 500 ? root.style.background : '';
     if (animate) root.classList.add('enter');
     else {
       var sc = phone.querySelector('.scr.noscroll, .scr > .noscroll');
       if (sc && keepScroll) sc.scrollTop = keepScroll;
     }
     document.title = 'EasyFit: ' + TITLES[name];
-    current = name;
+    current = name; keepAwake();
     if (name === 'coach' && animate === 'chat') { var c = document.getElementById('chat'); c.scrollTop = c.scrollHeight; }
   }
   function toggle(list, a) { var i = list.indexOf(a); if (i < 0) list.push(a); else list.splice(i, 1); }
@@ -958,7 +1174,7 @@ h1,h2,p{margin:0}
   /** This exercise hurts: leave it out for two weeks, and keep the sets already done. */
   function hurtNow() {
     var it = WK.items[WK.i];
-    ST.hurt[it.id] = iso(); saveST(); WK.hurt = false; S.rem = 0;
+    ST.hurt[it.id] = iso(); saveST(); WK.hurt = false; WK.tm = null;
     if (it.sd.some(Boolean)) WK.gone = (WK.gone || []).concat([it]);
     WK.items.splice(WK.i, 1); WK.i = Math.max(0, Math.min(WK.i, WK.items.length - 1));
   }
@@ -972,7 +1188,7 @@ h1,h2,p{margin:0}
     filter: function (a) { S.filter = a; },
     start: function () { S.pose = 'start'; },
     finish: function () { S.pose = 'finish'; },
-    save: function () { S.saved[S.ex] = !S.saved[S.ex]; },
+    save: function () { S.saved[S.ex] = !S.saved[S.ex]; write('saved', S.saved); },
     // Check-up
     exp: function (a) { H.exp = a; CK.msg = ''; saveH(); },
     avoid: function (a) { toggle(H.report.avoid, a); saveH(); },
@@ -984,16 +1200,31 @@ h1,h2,p{margin:0}
     painArea: function (a) { toggleArea(H.pains, { area: a, score: 3 }); CK.msg = ''; saveH(); },
     ckBack: function () { CK.step--; CK.msg = ''; render(true); phone.firstElementChild.scrollTop = 0; return true; },
     ckNext: function () { checkNext(); return true; },
-    useDays: function () { SCH.days = P.bestDays(H, chk()); saveSch(); },
-    wipe: function () { if (!S.wipe) { S.wipe = true; return; } ['health', 'training', 'extra', 'workout'].forEach(function (k) { write(k, null); }); S.chat = []; S.rem = 0; loadMe(); location.hash = '#goal'; return true; },
+    useDays: function () { SCH.days = P.bestDays(H, chk()); saveSch(); syncPush(); },
+    wipe: function () { if (!S.wipe) { S.wipe = true; return; } stopPush(); SCH.notify = false; saveSch(); ['health', 'training', 'extra', 'workout', 'saved'].forEach(function (k) { write(k, null); }); S.chat = []; loadMe(); location.hash = '#goal'; return true; },
+    logKg: function () {
+      var v = parseFloat(document.getElementById('kgNow').value.replace(',', '.'));
+      S.kgMsg = v >= 30 && v <= 300 ? '' : 'Type your weight in kg, between 30 and 300.';
+      if (!S.kgMsg) { H.weight = v; logWeight(); saveH(); }
+    },
+    backup: function () { saveBackup(); return true; },
+    pickBackup: function () { pickBackup(); return true; },
+    restore: function () {
+      var b = S.bak; if (!b) return;
+      S.bak = null; write('health', b.health); write('training', b.training); write('saved', b.saved); write('extra', null); write('workout', null);
+      if (b.schedule) { Object.assign(SCH, b.schedule, { fired: '' }); saveSch(); syncPush(); }
+      loadMe(); S.bakMsg = 'Your data is back.';
+    },
     // Workout
     startWk: function () { if (startWorkout()) { location.hash = '#workout'; return true; } },
-    set: function (a) { var it = WK.items[WK.i], i = +a; it.sd[i] = !it.sd[i]; if (it.sd[i] && it.rest) { S.rem = it.rest; S.total = it.rest; } saveWK(); },
+    set: function (a) { var it = WK.items[WK.i], i = +a; wakeSound(); if (it.sd[i]) { it.sd[i] = false; it.t1 = 0; WK.tm = null; } else setDone(i); saveWK(); },
     kgUp: function () { var it = WK.items[WK.i]; if (it.kg + 2.5 <= topKg(it)) it.kg += 2.5; saveWK(); },
     kgDown: function () { var it = WK.items[WK.i]; it.kg = Math.max(2.5, it.kg - 2.5); saveWK(); },
-    nextEx: function () { WK.i++; saveWK(); },
-    prevEx: function () { if (WK.i) WK.i--; saveWK(); },
-    hurt: function () { WK.hurt = true; saveWK(); },
+    goSet: function () { var it = WK.items[WK.i], n = Date.now(); wakeSound(); it.t0 = it.t0 || n; WK.tm = { k: 'set', at: n }; if (it.mins) WK.tm.end = n + it.mins * 60000; saveWK(); },
+    endSet: function () { wakeSound(); setDone(WK.items[WK.i].sd.indexOf(false)); saveWK(); },
+    nextEx: function () { stopSet(); WK.i++; saveWK(); },
+    prevEx: function () { stopSet(); if (WK.i) WK.i--; saveWK(); },
+    hurt: function () { WK.hurt = true; WK.tm = null; saveWK(); },
     hurtNo: function () { WK.hurt = false; saveWK(); },
     hurtSkip: function () { hurtNow(); if (!WK.items.length) { endWorkout(); return true; } saveWK(); },
     hurtSwap: function (a) { var i = WK.i; hurtNow(); WK.items.splice(i, 0, withSets(P.item(a, H, chk(), ST))); WK.i = i; saveWK(); },
@@ -1005,10 +1236,10 @@ h1,h2,p{margin:0}
     painToday: function () { H.painOn = iso(); saveH(); },
     sawPhysio: function () { ST.physio = iso(); saveST(); },
     addToday: function (a) { if (X.date !== iso()) X = { date: iso(), add: [] }; X.add.push(a); write('extra', X); },
-    add30: function () { S.rem += 30; S.total = Math.max(S.total, S.rem); },
-    skip: function () { S.rem = 0; },
-    day: function (a) { SCH.days[+a] = !SCH.days[+a]; saveSch(); },
-    lead: function (a) { SCH.lead = +a; saveSch(); },
+    add30: function () { if (WK.tm) WK.tm.end += 30000; saveWK(); },
+    skip: function () { WK.tm = null; saveWK(); },
+    day: function (a) { SCH.days[+a] = !SCH.days[+a]; saveSch(); syncPush(); },
+    lead: function (a) { SCH.lead = +a; saveSch(); syncPush(); },
     notify: function () { toggleNotify(); return true; },
     ics: function () { downloadCalendar(); },
     ask: function (a) { askCoach(a); return true; },
@@ -1019,7 +1250,7 @@ h1,h2,p{margin:0}
     backToLogin: function () { L.forgot = false; L.msg = ''; },
     skipLogin: function () { AUTH.localOnly = true; saveAuth(); loadMe(); location.hash = '#goal'; return true; },
     logout: function () { logOut(); return true; },
-    toLogin: function () { AUTH.localOnly = false; saveAuth(); L = freshL(); location.hash = '#login'; return true; },
+    toLogin: function () { AUTH.fromPhone = AUTH.localOnly; AUTH.localOnly = false; saveAuth(); L = freshL(); location.hash = '#login'; return true; },
     swap: function (a) {
       if (why(a) || !startWorkout()) return;
       var at = WK.items.map(function (i) { return i.id; }).indexOf(a), g = P.BY[a].group;
@@ -1029,7 +1260,7 @@ h1,h2,p{margin:0}
         if (at < 0) { at = WK.i; if (WK.items[at].sd.some(Boolean)) { at++; WK.items.splice(at, 0, null); } }
         WK.items[at] = withSets(P.item(a, H, chk(), ST));
       }
-      WK.i = at; saveWK(); location.hash = '#workout'; return true;
+      stopSet(); WK.i = at; saveWK(); location.hash = '#workout'; return true;
     }
   };
   phone.addEventListener('click', function (e) {
@@ -1039,6 +1270,7 @@ h1,h2,p{margin:0}
   });
   phone.addEventListener('input', function (e) {
     var id = e.target.id;
+    if (e.target.dataset.note) { ST.notes[e.target.dataset.note] = e.target.value.slice(0, 60); return saveST(); }
     if (e.target.dataset.f || e.target.dataset.pain) return typed(e.target);
     if (id === 'search') { S.q = e.target.value; document.getElementById('grid').innerHTML = machineGrid(); }
     if (id === 'em' || id === 'pw' || id === 'code' || id === 'npw') {
@@ -1058,29 +1290,36 @@ h1,h2,p{margin:0}
   });
   phone.addEventListener('change', function (e) {
     if (e.target.dataset.f) return typed(e.target);
-    if (e.target.id === 'time' && e.target.value) { SCH.time = e.target.value; SCH.fired = ''; saveSch(); render(false); }
+    if (e.target.id === 'time' && e.target.value) { SCH.time = e.target.value; SCH.fired = ''; saveSch(); syncPush(); render(false); }
   });
   setInterval(checkReminder, 20000);
-  document.addEventListener('visibilitychange', checkReminder);
+  document.addEventListener('visibilitychange', function () { checkReminder(); tick(); keepAwake(); });
   try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
-  window.addEventListener('hashchange', function () { render(true); });
-  setInterval(function () {
-    if (S.rem <= 0) return;
-    S.rem -= 1;
-    if (current !== 'workout') return;
-    var c = document.getElementById('clock'), r = document.getElementById('ring'), l = document.getElementById('restLabel');
-    if (c) c.textContent = clock();
-    if (r) r.setAttribute('stroke-dashoffset', ringOffset());
-    if (l) l.textContent = S.rem > 0 ? 'Rest' : 'Go';
-  }, 1000);
+  window.addEventListener('hashchange', function () { emailLink(); render(true); });
+  setInterval(tick, 500);
+  /** Fill the phone's screen, whatever its height. On a computer: a phone in the middle of the page. */
   function fit() {
-    var small = window.innerWidth <= 500;
-    var s = small ? Math.min(window.innerWidth / 390, window.innerHeight / 844) : Math.min(1, (window.innerHeight - 32) / 844, (window.innerWidth - 32) / 390);
+    var stage = document.getElementById('stage'), w = stage.clientWidth, h = stage.clientHeight, small = w <= 500, s, crop = 0;
+    if (small) {
+      // The keyboard is open: keep the layout as it is.
+      if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName) && fit.w === w && h < fit.h) return;
+      s = w / 390;
+      crop = Math.max(0, 44 - parseFloat(getComputedStyle(document.getElementById('safe')).paddingTop) / s);
+      if (h / s + crop < 690) s = h / (690 - crop); // very short screens
+      fit.w = w; fit.h = h;
+    } else s = Math.min(1, (h - 32) / 844, (w - 32) / 390);
+    phone.style.height = small ? h / s + 'px' : '';
+    phone.style.setProperty('--crop', crop + 'px');
     phone.style.transform = 'scale(' + s + ')';
   }
+  // iPhone can leave the page pushed up after the keyboard closes.
+  phone.addEventListener('focusout', function () { setTimeout(function () { if (!/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName)) { window.scrollTo(0, 0); fit(); } }, 100); });
   window.addEventListener('resize', fit);
   fit();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  emailLink();
   render(true);
+  syncPush();
 })();
 </script>
 </body>

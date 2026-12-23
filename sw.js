@@ -1,8 +1,52 @@
-// EasyFit service worker. It shows workout reminders and opens the app when you tap one.
-// It does not cache pages or work offline.
-self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()));
+// EasyFit service worker. It keeps the whole app on the phone, so it opens fast and works offline,
+// and it opens the app when you tap a reminder.
+// VERSION is made from the files below. After any change to them run: npm run stamp (npm test checks it).
+const VERSION = '9efb8fd955';
+const CACHE = 'easyfit-' + VERSION;
+const EX = ['band-rotation', 'band-row', 'biceps-curl', 'bird-dog', 'calf-raise', 'chest-fly', 'chest-press', 'clamshell', 'dead-bug', 'glute-bridge', 'hip-abduction', 'lat-pulldown', 'leg-curl', 'leg-extension', 'leg-press', 'pallof-press', 'rear-fly', 'seated-calf', 'seated-row', 'shoulder-press', 'supported-row', 'triceps-pushdown', 'wall-push-up'];
+const FILES = ['./', 'plan.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
+  'img/body-front.webp', 'img/body-front-chest.webp', 'img/body-back-cut.webp', 'img/ex/bike-start.webp', 'img/ex/walk-start.webp', 'img/ex/elliptical-start.webp']
+  .concat(EX.flatMap((id) => ['img/ex/' + id + '-start.webp', 'img/ex/' + id + '-finish.webp']));
 
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
+  );
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('easyfit-') && k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim()),
+  );
+});
+// Saved files first, then the network. The login and the coach (api/) always use the network.
+self.addEventListener('fetch', (event) => {
+  const req = event.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
+  event.respondWith(
+    caches.open(CACHE).then(async (c) => {
+      const home = req.mode === 'navigate' && (url.pathname.endsWith('/') || url.pathname.endsWith('/index.html'));
+      return (await c.match(home ? './' : req, { ignoreSearch: true })) || fetch(req);
+    }),
+  );
+});
+
+// A reminder from the server, also when EasyFit is closed. It comes empty: the text is made here from the
+// schedule the page saved (savePushText in index.html). iPhone wants every push to show something.
+self.addEventListener('push', (event) => {
+  event.waitUntil((async () => {
+    let title = 'EasyFit', body = 'You have a workout today. Time to get ready.';
+    try {
+      const s = await (await (await caches.open('push-data')).match('push.json')).json();
+      const day = s.days[(new Date(Date.now() + s.lead * 60000).getDay() + 6) % 7];
+      if (day) { title = 'EasyFit: ' + day; body = 'You have a workout today at ' + s.at + '.'; }
+    } catch { /* no saved schedule: the short text is fine */ }
+    await self.registration.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'easyfit-reminder', data: { url: './#today' } });
+  })());
+});
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const url = new URL((event.notification.data && event.notification.data.url) || './#today', self.registration.scope).href;

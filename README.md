@@ -14,10 +14,10 @@ On a computer it shows a phone in the middle of the page; on a phone it fills th
 3. Body (3D body, your numbers, muscle picker)
 4. Today (your workout, or why there is none today)
 5. Machines and exercises (26), with a tutorial for each
-6. Workout (sets, weight, rest timer, "It hurts") and a short rating at the end
+6. Workout (a timer for each set, exercise and rest, weight, "It hurts") and a short rating at the end
 7. AI coach
-8. Progress
-9. Schedule (gym days, time, reminders, account, delete my data), opened from the bell on Today
+8. Progress and achievements
+9. Schedule (gym days, time, reminders, your name, account, delete my data), opened from the bell on Today
 
 ## Safety rules
 
@@ -40,18 +40,43 @@ check these two lines for every exercise. Run `npm test` after any change.
 
 ## Your data
 
-Body, check-up, surgery, pain and workouts are saved in the browser on the phone only, one set for each account.
-They are never sent to a server. Clearing the browser's data deletes them.
+Name, achievements, body, check-up, surgery, pain and workouts are saved in the browser on the phone only, one set for each account.
+They are never sent to a server, so they do not follow you to another phone.
+If you start without an account and make one later, your data moves to it. Clearing the browser's data deletes them.
+On Schedule, "Save a backup" makes a file with everything, and "Restore" reads it on any phone. The file has health
+answers in it, so keep it private.
+
+## Offline
+
+After the first visit, the whole app is saved on the phone (`sw.js`), so it opens fast and works without internet.
+Only the login and the AI coach need internet. After changing `index.html`, `plan.js` or a picture, run
+`npm run stamp`, or phones keep the old version. `npm test` fails if you forget. A phone shows a new version the
+second time it is opened.
 
 ## Reminders
 
 On Schedule you pick your gym days, the time and when to be reminded (at start, 15 min,
 30 min or 1 hour before). Two kinds of reminder:
 
-- **Add to my calendar** downloads a calendar file with a weekly event and alarm for each day.
+- **Add to my calendar** downloads a calendar file with a weekly event for each day and two alarms:
+  at 8 in the morning, and before the workout.
   Your phone's calendar then reminds you even when EasyFit is closed.
-- **Phone notifications** show a reminder while EasyFit is open or in the background.
+- **Phone notifications** remind you at 8 in the morning and before the workout, even when EasyFit is closed
+  (needs an account and the setup below). Without the setup they only work while EasyFit is open.
   On iPhone this needs iOS 16.4 or later and EasyFit added to the Home Screen.
+
+### Set up closed-app reminders (free)
+
+Supabase checks every 5 minutes who has a workout soon and asks `api/push.js` to send the notification. The server
+keeps only the gym days, time and time zone of each phone, and forgets a phone after 90 days without opening EasyFit.
+
+1. Run `npm run push-setup -- https://your-app.vercel.app` with your real (production) address. Preview addresses don't
+   work, because Vercel puts a login in front of them.
+2. In Vercel, add `PUSH_KEY`. Its value is in `push-key.local.txt`. Redeploy.
+3. In Supabase, open SQL Editor, paste everything from `push-setup.local.sql` and run it.
+4. On the phone, open EasyFit from the Home Screen, log in, and turn on Phone notifications on Schedule.
+
+Both `.local` files are private and git ignores them. Keep the key: a new one turns off every phone's reminders.
 
 ## Home Screen icon
 
@@ -76,7 +101,11 @@ To turn accounts on, use a separate Supabase project (not the ADHD Planner one):
 2. In Supabase, open Authentication, then Sign In / Providers, then Email. Turn off "Confirm email"
    so people are logged in right away.
 3. For "Forgot my password", open Authentication, then Emails, then "Reset password", and put
-   `{{ .Token }}` in the email so it sends a code instead of only a link.
+   `{{ .Token }}` in the email so it also sends a code. In the installed app, the code is easier than the link.
+   Then open Authentication, then URL Configuration: set Site URL to your Vercel address and add the same address
+   to Redirect URLs, or the link in the email opens the wrong page.
+   Supabase's own email only reaches members of your Supabase team, a few times an hour. For everybody else, add your
+   email service under Authentication, then Emails, then SMTP Settings.
 4. In Vercel, add `SUPABASE_URL` (Project URL) and `SUPABASE_ANON_KEY` (anon public key) from
    Supabase's Project Settings, then API. Redeploy.
 
