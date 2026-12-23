@@ -326,15 +326,14 @@ h1,h2,p{margin:0}
       '<button type="submit" aria-label="Send" class="tap" style="width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (S.typing ? '#E8A39D' : '#D92316') + '">' + icon('M12 19V5M6 11l6-6 6 6', '#FFFFFF', 22, 2.4) + '</button></form>' +
       tabBar('coach') + '</div>';
   };
-  // Only the workout goes to the AI. Weight, height, age, check-up, surgery and pain never leave the phone.
+  // Only the workout goes to the AI, without its kg (a report can set those). Weight, height, age, check-up, surgery and pain never leave the phone.
   function coachContext() {
     var c = chk(), st = todayState(), p = st === 'plan' ? todayPlan() : null, n = nextSession(), w = WK && WK.date === iso() && !WK.finish ? WK : null, it = w && w.items[w.i], cur = it ? it.sd.indexOf(false) : -1;
     return {
       goal: { build: 'build muscle', lose: 'lose fat', strong: 'get stronger', fit: 'get fitter' }[H.goal],
       muscles: H.picks.join(', '),
       machines: P.safe(c, ST.hurt).map(function (id) { return P.BY[id].name; }),
-      maxKg: c.maxKg,
-      plan: p && p.items.length ? p.name + ', about ' + p.mins + ' min: ' + p.items.map(function (i) { return P.BY[i.id].name + ' (' + setsText(i) + (i.rest ? ', rest ' + i.rest + ' s' : '') + ')'; }).join('; ') : '',
+      plan: p && p.items.length ? p.name + ', about ' + p.mins + ' min: ' + p.items.map(function (i) { return P.BY[i.id].name + ' (' + setsText(Object.assign({}, i, { kg: 0 })) + (i.rest ? ', rest ' + i.rest + ' s' : '') + ')'; }).join('; ') : '',
       now: it ? P.BY[it.id].name + (cur >= 0 ? ', set ' + (cur + 1) + ' of ' + it.sets : ', all sets done') : '',
       next: n ? DAY_NAMES[n.i] + ' at ' + fmtTime() + ' (' + routineFor(n.i) + ')' : ''
     };

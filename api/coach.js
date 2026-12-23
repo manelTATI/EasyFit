@@ -3,7 +3,7 @@
 //
 // POST /api/coach
 //   { messages: [{ role: 'user' | 'assistant', content: string }],
-//     context?: { goal?, muscles?, machines?: string[], maxKg?, plan?, now?, next? } }
+//     context?: { goal?, muscles?, machines?: string[], plan?, now?, next? } }
 //   → the reply as a plain text stream. When the coach suggests another exercise, its last line is "SWAP: <exercise>".
 // machines is the list that is safe for this person: the app's own rules (plan.js) choose it, never the AI.
 // Surgery, pain and check-up results are not part of this: the app keeps them on the phone.
@@ -20,7 +20,7 @@ const MAX_MESSAGES = 12;
 const MAX_TEXT = 1000;
 const NAMES = globalThis.EasyPlan.EX.map((e) => e.name);
 
-const prompt = (machines, maxKg) => `You are the coach inside EasyFit, a gym app.
+const prompt = (machines) => `You are the coach inside EasyFit, a gym app.
 - Answer in at most 4 short lines, or a numbered list of up to 4 short steps. Be friendly and clear.
 - Plain text only: no headings, no tables, no bold, no emoji.
 - Reply in the language the person writes in. Keep exercise names in English, as in the list.
@@ -28,7 +28,9 @@ const prompt = (machines, maxKg) => `You are the coach inside EasyFit, a gym app
   If they ask for one that is not on the list, say it is not in their plan for now and offer one that is.
 - If a machine is busy or the person wants another exercise, pick the best one from the list for the same muscles,
   say why in one line, and end your answer with a last line exactly like: SWAP: ${machines[0]}
-- Never suggest more than ${maxKg} kg. Start with a weight they can lift 12 times with good form, and go up slowly.
+- Never name a weight in kg or pounds, even if they ask for a number. If they ask how heavy to go, say to use the weight
+  shown in their EasyFit workout, that it should feel steady with good form, and to go lighter if it does not.
+  Never tell them to go above the weight EasyFit shows.
 - Do not change the number of sets, days or rest in their plan. The app sets these.
 - Only talk about training, machines, form, rest, routines, recovery and simple eating tips.
   For anything else, say you can only help with training.
@@ -103,7 +105,6 @@ export async function POST(request) {
   const asked = Array.isArray(c.machines) ? c.machines : [];
   const machines = NAMES.filter((n) => asked.includes(n));
   if (!machines.length) return fail('bad_request', 400); // no safe list, no advice
-  const maxKg = c.maxKg > 0 && c.maxKg <= 200 ? Number(c.maxKg) : 15;
   const about = [
     clip(c.goal, 60) && `Their goal: ${clip(c.goal, 60)}.`,
     clip(c.muscles, 200) && `Muscles they want to train: ${clip(c.muscles, 200)}.`,
@@ -114,7 +115,7 @@ export async function POST(request) {
     .filter(Boolean)
     .join('\n');
 
-  const system = prompt(machines, maxKg);
+  const system = prompt(machines);
   let r;
   try {
     r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(account)}/ai/v1/chat/completions`, {

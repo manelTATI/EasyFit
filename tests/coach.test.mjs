@@ -27,7 +27,8 @@ test('streams the words, and only gives the AI the safe list', async () => {
   assert.equal(sent.url, 'https://api.cloudflare.com/client/v4/accounts/acc/ai/v1/chat/completions');
   const system = sent.body.messages[0].content;
   assert.match(system, /from this list: Chest press, Wall push-up\./);
-  assert.match(system, /more than 7 kg/);
+  assert.match(system, /Never name a weight in kg/);
+  assert.doesNotMatch(system, /\b7 kg/); // the weight limit can come from a doctor's report: it stays on the phone
   assert.doesNotMatch(system, /Leg press|Made up/);
 });
 
