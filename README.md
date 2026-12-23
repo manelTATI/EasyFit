@@ -96,7 +96,7 @@ about 280 coach messages (an estimate). After that the coach says to come back l
 4. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, then redeploy.
 
 The keys stay in Vercel and are never in the app or in git. The coach gets the goal, the picked muscles, today's
-workout and the list of exercises that are safe for this person. It does not get weight, height, age, check-up,
+workout and the list of exercises that are safe for this person. It does not get weight, height, age, weight limit, check-up,
 surgery or pain. A message with health words (in English, French or simple Arabic) is not sent: the app answers it
 from the safety rules. This word list can miss some wording, so the chat also asks people to keep health details
 in the check-up. The model is set at the top of `api/coach.js`.
