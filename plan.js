@@ -448,6 +448,56 @@ globalThis.EasyPlan = (function () {
     } catch (e) { return null; }
   }
 
+  // ---- Two sets of data become one: "Yes, move it to my account" ------------------------------
+  /** mine: the account's data, guest: what was saved without an account. Both { health, training, extra, workout, saved, schedule }.
+   *  Nothing is lost, and when both have a limit the stricter one stays. */
+  function join(mine, guest) {
+    var out = {}, k;
+    for (k in guest) out[k] = mine[k] || guest[k];
+    if (mine.health && guest.health) out.health = joinHealth(mine.health, guest.health);
+    if (mine.training && guest.training) out.training = joinTraining(mine.training, guest.training);
+    if (mine.saved && guest.saved) out.saved = Object.assign({}, guest.saved, mine.saved);
+    return out;
+  }
+  function byDate(k) { return function (a, b) { return a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0; }; }
+  function lowest(a, b) { return a > 0 && b > 0 ? Math.min(a, b) : a || b || null; }
+  function both(a, b) { return (a || []).concat(b || []).filter(function (x, i, l) { return l.indexOf(x) === i; }); }
+  function joinHealth(a, b) {
+    var h = Object.assign({}, b), k, days = {}, areas = {}, pains = {}, ra = a.report || {}, rb = b.report || {};
+    for (k in a) if (a[k] != null && a[k] !== '') h[k] = a[k];
+    h.stops = both(a.stops, b.stops);
+    h.stopsAnswered = !!(a.stopsAnswered || b.stopsAnswered);
+    (b.surgeries || []).concat(a.surgeries || []).forEach(function (s) {
+      var o = areas[s.area];
+      // The same area twice: no yes from a doctor, no date, or the newest date wins.
+      areas[s.area] = !o ? Object.assign({}, s) : { area: s.area, date: o.date && s.date ? (o.date > s.date ? o.date : s.date) : '', cleared: [o.cleared, s.cleared].filter(function (c) { return c !== 'yes'; }).sort().pop() || (o.cleared === 'yes' && s.cleared === 'yes' ? 'yes' : '') };
+    });
+    h.surgeries = Object.keys(areas).map(function (x) { return areas[x]; });
+    h.surgery = a.surgery === 'yes' || b.surgery === 'yes' ? 'yes' : a.surgery || b.surgery || '';
+    (b.pains || []).concat(a.pains || []).forEach(function (p) { pains[p.area] = Math.max(pains[p.area] || 0, +p.score || 0); });
+    h.pains = Object.keys(pains).map(function (x) { return { area: x, score: pains[x] }; });
+    h.pain = a.pain === 'yes' || b.pain === 'yes' ? 'yes' : a.pain || b.pain || '';
+    h.painOn = ''; // ask again today
+    h.limitKg = lowest(a.limitKg, b.limitKg);
+    h.report = Object.assign({}, rb, ra, { avoid: both(ra.avoid, rb.avoid), maxKg: lowest(ra.maxKg, rb.maxKg), date: ra.date || rb.date || '', note: both([ra.note], [rb.note]).filter(Boolean).join('\n').slice(0, 600) });
+    (b.weights || []).concat(a.weights || []).forEach(function (w) { days[w.d] = w; });
+    h.weights = Object.keys(days).sort().map(function (d) { return days[d]; });
+    return h;
+  }
+  function joinTraining(a, b) {
+    var t = Object.assign({}, b, a), pick = function (x, y, f) { var o = Object.assign({}, x), k; for (k in (y || {})) o[k] = o[k] ? f(o[k], y[k]) : y[k]; return o; };
+    var early = function (x, y) { return x < y ? x : y; }, late = function (x, y) { return x > y ? x : y; };
+    t.lift = pick(a.lift, b.lift, Math.min);
+    t.hurt = pick(a.hurt, b.hurt, late);
+    t.notes = pick(a.notes, b.notes, function (x) { return x; });
+    t.badges = pick(a.badges, b.badges, early);
+    t.easier = !!(a.easier || b.easier);
+    // A physio visit clears earlier warnings: only when both know about one.
+    t.physio = a.physio && b.physio ? early(a.physio, b.physio) : '';
+    t.log = (b.log || []).concat(a.log || []).sort(byDate('date')).slice(-300);
+    return t;
+  }
+
   // ---- Health words in the chat: these messages stay on the phone ----------------------------
   // Latin letters with accents removed, so "opéré" is found as "opere".
   function plain(t) { return String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f\u064b-\u0655]/g, '').replace(/[’`]/g, "'"); }
@@ -468,6 +518,6 @@ globalThis.EasyPlan = (function () {
   return {
     AREAS: AREAS, MOVES: MOVES, STOPS: STOPS, EX: EX, BY: BY, routineNames: routineNames, missing: missing, check: check, blocked: blocked,
     gentle: gentle, safe: safe, item: item, build: build, minutes: minutes, swaps: swaps, bestDays: bestDays, rhythm: rhythm,
-    tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, healthTalk: healthTalk
+    tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, join: join, healthTalk: healthTalk
   };
 })();

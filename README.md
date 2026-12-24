@@ -17,7 +17,7 @@ On a computer it shows a phone in the middle of the page; on a phone it fills th
 6. Workout (a timer for each set, exercise and rest, weight, "It hurts") and a short rating at the end
 7. AI coach
 8. Progress and achievements
-9. Schedule (gym days, time, reminders, your name, account, delete my data), opened from the bell on Today
+9. Schedule (gym days, time, reminders, your name, account and password, delete my data), opened from the bell on Today
 
 ## Safety rules
 
@@ -40,16 +40,21 @@ check these two lines for every exercise. Run `npm test` after any change.
 
 ## Your data
 
-Name, achievements, body, check-up, surgery, pain and workouts are saved in the browser on the phone only, one set for each account.
-They are never sent to a server, so they do not follow you to another phone.
-If you start without an account and make one later, your data moves to it. Clearing the browser's data deletes them.
+Name, achievements, body, check-up, surgery, pain, workouts and schedule are saved in the browser on the phone only, one set
+for each account. They are never sent to a server, so they do not follow you to another phone. Clearing the browser's data deletes them.
+
+Several people can use one phone. After logging out, nothing from the last person is on the screen. If someone used EasyFit
+without an account and somebody logs in, EasyFit asks "Is the EasyFit data on this phone yours?". Nothing moves without a yes, because
+the safety limits of one person are wrong for another. If the account already has data, a yes adds the two together and keeps
+the stricter limits. When a login ends, the data stays on the phone and comes back after the next login.
+
 On Schedule, "Save a backup" makes a file with everything, and "Restore" reads it on any phone. The file has health
 answers in it, so keep it private.
 
 ## Offline
 
 After the first visit, the whole app is saved on the phone (`sw.js`), so it opens fast and works without internet.
-Only the login and the AI coach need internet. After changing `index.html`, `plan.js` or a picture, run
+Only the login and the AI coach need internet. After changing `index.html`, `plan.js`, `accounts.js` or a picture, run
 `npm run stamp`, or phones keep the old version. `npm test` fails if you forget. A phone shows a new version the
 second time it is opened.
 
@@ -89,30 +94,41 @@ Import this repo in Vercel as a new project. Use the "Other" framework preset wi
 command and no output folder: Vercel serves `index.html` as it is, and `api/coach.js` runs as a
 server function.
 
-## Login (Supabase, free)
+## Accounts (Supabase, free)
 
-EasyFit opens on a login page, like ADHD Planner: "I'm new" or "I have an account", email and
-password, "Forgot my password" with a code sent by email, and "Continue without an account".
-Log out is on the Schedule screen.
+EasyFit opens on a login page: "I'm new" or "I have an account", "Forgot my password" and "Continue without an account".
+The page first asks `/api/config` if accounts are switched on. If not, it shows no form, only "Continue on this phone".
+Change password and log out are on the Schedule screen.
 
-To turn accounts on, use a separate Supabase project (not the ADHD Planner one):
+To switch accounts on:
 
-1. Make a free project at https://supabase.com.
-2. In Supabase, open Authentication, then Sign In / Providers, then Email. Turn off "Confirm email"
-   so people are logged in right away.
-3. For "Forgot my password", open Authentication, then Emails, then "Reset password", and put
-   `{{ .Token }}` in the email so it also sends a code. In the installed app, the code is easier than the link.
-   Then open Authentication, then URL Configuration: set Site URL to your Vercel address and add the same address
-   to Redirect URLs, or the link in the email opens the wrong page.
-   Supabase's own email only reaches members of your Supabase team, a few times an hour. For everybody else, add your
-   email service under Authentication, then Emails, then SMTP Settings.
-4. In Vercel, add `SUPABASE_URL` (Project URL) and `SUPABASE_ANON_KEY` (anon public key) from
-   Supabase's Project Settings, then API. Redeploy.
+1. On https://supabase.com, make a new free project, separate from other apps. Choose a region in Europe.
+2. Authentication, then Sign In / Providers, then Email: turn off "Confirm email". Authentication, then URL Configuration:
+   put `https://easyfit-iota.vercel.app` in Site URL and in Redirect URLs.
+3. Settings, then API Keys: copy the publishable key (`sb_publishable_...`) and the project address. In Vercel, open EasyFit,
+   then Settings, then Environment Variables, and add `SUPABASE_URL` and `SUPABASE_ANON_KEY`. Redeploy.
+4. Open https://easyfit-iota.vercel.app/api/config. It must show the address and the key, not `{}`. When everybody has an
+   account, turn off "Allow new users to sign up" in Supabase.
 
-When these are set, only logged-in people can use the AI coach, so strangers can't use up the free messages.
-For a small private group: once everybody has an account, turn off "Allow new users to sign up" in
-Supabase (Authentication, then Sign In / Providers). Until accounts are set up, the login page says so, and
-"Continue without an account" still works.
+`api/_supabase.js` reads the two values and forgives spaces, quotes and a path after the address. `SUPABASE_PUBLISHABLE_KEY` works
+as a name too. The old anon key also works, but Supabase plans to retire it in early 2027. A secret key is never sent to
+the browser: `/api/config` then answers `{ "problem": "secret_key" }`. Replace that key in Supabase, because it was in the wrong place.
+
+Good to know (checked in the Supabase docs on December 24, 2026):
+
+- Only `easyfit-iota.vercel.app` is the address for people. The long addresses Vercel makes for each version ask for a
+  Vercel login. That is not EasyFit's login.
+- Supabase's own emails only go to members of your Supabase team, 2 an hour. For "Forgot my password" for other people, add your
+  own email service in Supabase (SMTP). Until then, the page tells people to ask the app owner.
+  ([docs](https://supabase.com/docs/guides/auth/auth-smtp))
+- A new free project cannot change the email texts without its own SMTP. So the reset email has a link and no code. With SMTP, you
+  can put `{{ .Token }}` in the "Reset password" email: a code is easier than a link in the installed app.
+  ([docs](https://supabase.com/docs/guides/auth/auth-email-templates))
+- Supabase pauses free projects with little activity for 7 days. It sends the owner a warning email about a week before. You can
+  restart a paused project for 1 year. ([docs](https://supabase.com/docs/guides/platform/free-project-pausing))
+
+When accounts are on, only logged-in people can use the AI coach, so strangers can't use up the free messages. While they are
+off, the coach answers anyone who has the address.
 
 ## AI coach (Cloudflare Workers AI, free)
 
