@@ -50,6 +50,7 @@ h1,h2,p{margin:0}
 <body>
 <div id="safe"></div><div id="stage"><main id="phone" aria-live="polite"></main></div>
 <script src="plan.js"></script>
+<script src="accounts.js"></script>
 <script>
 (function () {
   var P = window.EasyPlan;
@@ -60,7 +61,9 @@ h1,h2,p{margin:0}
   var LIGHT = 'linear-gradient(180deg,#EEF2FD 0%,#E9EEFC 60%,#DFE6FA 100%)';
   var RED = 'background:#D92316;color:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;border:0;border-radius:999px;';
 
-  var S = { mode: 'muscle', filter: 'All', q: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, chat: [], typing: false };
+  // What is on the screen now. A new person on this phone gets a new one, so nothing from the last person stays.
+  function freshS() { return { mode: 'muscle', filter: 'All', q: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, chat: [], typing: false, pw: { cur: '', next: '', busy: false, msg: '' } }; }
+  var S = freshS();
   var PICKS = ['Chest', 'Lats', 'Biceps', 'Abs'];
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function icon(d, color, size, sw) { return '<svg width="' + (size || 22) + '" height="' + (size || 22) + '" viewBox="0 0 24 24" fill="none" stroke="' + color + '" stroke-width="' + (sw || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"></path></svg>'; }
@@ -439,17 +442,25 @@ h1,h2,p{margin:0}
     S.chat.push(reply);
     S.typing = true;
     render('chat');
-    freshToken()
-      .then(function (token) {
-        var h = { 'content-type': 'application/json' };
-        if (token) h.authorization = 'Bearer ' + token;
-        return fetch('api/coach', { method: 'POST', headers: h, body: JSON.stringify({ messages: history.slice(-12), context: coachContext() }) });
-      })
+    var me = S, body = JSON.stringify({ messages: history.slice(-12), context: coachContext() }), left = {};
+    /** Stop when somebody else uses the phone now. */
+    function still() { if (S !== me) throw left; }
+    function send(token) {
+      still();
+      if (AUTH.session && !token && A.why !== 'not_set_up') throw new Error(A.why || 'failed');
+      var h = { 'content-type': 'application/json' };
+      if (token) h.authorization = 'Bearer ' + token;
+      return fetch('api/coach', { method: 'POST', headers: h, body: body });
+    }
+    A.token().then(send)
+      // The server does not know this login any more: renew it once. When that fails, the login page explains it.
+      .then(function (r) { return r.status === 401 && AUTH.session ? A.token(true).then(send) : r; })
       .then(function (r) {
         if (!r.ok) return r.json().catch(function () { return {}; }).then(function (e) { throw new Error(e.error || 'failed'); });
         var rd = r.body.getReader(), dec = new TextDecoder(), full = '';
         function step() {
           return rd.read().then(function (x) {
+            if (S !== me) { rd.cancel(); throw left; }
             if (x.done) return full;
             full += dec.decode(x.value, { stream: true });
             reply.raw = full; reply.content = cleanReply(full);
@@ -472,6 +483,7 @@ h1,h2,p{margin:0}
         if (!reply.content) reply.content = 'Sorry, I have no answer for that. Try asking another way.';
       })
       .catch(function (err) {
+        if (S !== me) return;
         var code = err && err.message;
         reply.error = true;
         if (code === 'not_logged_in') reply.login = true;
@@ -479,9 +491,11 @@ h1,h2,p{margin:0}
           : code === 'not_set_up' ? 'The coach is not set up yet. Add the two Cloudflare keys in Vercel (the README shows how), then try again.'
           : code === 'daily_limit' ? 'The free coach messages for today are used up. They come back at ' + resetTime() + '.'
           : (code === 'busy' || code === 'rate_limit') ? 'The coach is busy right now. Try again in a minute.'
+          : /^(accounts_problem|(secret|wrong|bad|missing)_key|(wrong|missing)_url)$/.test(code) ? 'The coach is closed until the app owner fixes the account keys in Vercel.'
+          : (code === 'down' || code === 'accounts_down') ? 'I can’t check your login, so the coach has to wait. ' + EasyAccounts.say({ code: 'down' })
           : 'I could not reach the coach. Check your internet and try again.';
       })
-      .then(function () { S.typing = false; if (current === 'coach') render('chat'); });
+      .then(function () { if (S !== me) return; S.typing = false; if (current === 'coach') render('chat'); });
   }
 
   function weightCard(card, day) {
@@ -547,10 +561,9 @@ h1,h2,p{margin:0}
   var DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   var ICS_DAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
   var LEADS = [[0, 'At start'], [15, '15 min'], [30, '30 min'], [60, '1 hour']];
-  var SCH = { days: [true, true, false, true, true, false, false], time: '18:00', lead: 30, notify: false, fired: '' };
-  try { var saved = JSON.parse(localStorage.getItem('easyfit-schedule') || 'null'); if (saved && saved.days && saved.days.length === 7) SCH = Object.assign(SCH, saved, { saved: true }); } catch (e) {}
-  var MSG = { notify: '', cal: '' };
-  function saveSch() { SCH.saved = true; try { localStorage.setItem('easyfit-schedule', JSON.stringify(SCH)); } catch (e) {} }
+  var SCH, MSG = { notify: '', cal: '' }; // SCH: one schedule for each person, read in loadMe
+  function freshSch() { return { days: [true, true, false, true, true, false, false], time: '18:00', lead: 30, notify: false, fired: '' }; }
+  function saveSch() { SCH.saved = true; write('schedule', SCH); }
   function dayIdx(d) { return (d.getDay() + 6) % 7; }
   function routineFor(i) { var k = 0; for (var j = 0; j < i; j++) if (SCH.days[j]) k++; var r = P.routineNames(SCH.days.filter(Boolean).length); return r[k % r.length]; }
   function hm() { var p = SCH.time.split(':'); return [+p[0] || 0, +p[1] || 0]; }
@@ -617,8 +630,9 @@ h1,h2,p{margin:0}
       '<button type="button" data-act="ics" class="tap" style="height:56px;flex:none;gap:10px;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(120,10,0,.25)">' + icon('M5 5.5h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1zM4 10h16M8.5 3.5v4M15.5 3.5v4', '#FFFFFF', 20, 2.2) + 'Add to my calendar</button>' +
       '<p style="text-align:center;font-size:15px;line-height:21px;color:#3B4258">' + esc(SCH.cal && SCH.cal !== calKey() ? 'Your days or time changed. Add them to your calendar again, and delete the old ones there.' : MSG.cal || 'The best reminder: your calendar tells you in the morning and ' + leadText() + ' each workout, even when EasyFit is closed.') + '</p>' +
       '<section style="' + card + '">' + nameField() + '</section>' +
-      '<section style="' + card + 'display:flex;align-items:center;gap:14px"><div style="flex:1;min-width:0"><h2 style="font-size:17px;line-height:22px;font-weight:700">Account</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + (AUTH.session ? esc(AUTH.session.email) : 'Not logged in') + '</p></div>' +
-      '<button type="button" data-act="' + (AUTH.session ? 'logout' : 'toLogin') + '" class="tap" style="height:44px;flex:none;padding:0 18px;border:0;border-radius:999px;background:#EEF2FD;font-size:16px;font-weight:700;color:#2456E6">' + (AUTH.session ? 'Log out' : 'Log in') + '</button></section>' +
+      '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Account</h2><p style="margin-top:4px;font-size:17px;line-height:23px;font-weight:600;overflow-wrap:anywhere">' + (AUTH.session ? esc(AUTH.session.email) : 'Not logged in') + '</p>' +
+      '<p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">' + (AUTH.session ? 'Your workouts are saved on this phone, only for this account.' : 'Your workouts are saved on this phone, without an account.') + '</p>' + (S.pwOk ? '<p role="status" style="margin-top:8px;font-size:15px;line-height:20px;font-weight:700;color:#2456E6">Your new password is saved.</p>' : '') +
+      '<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">' + (AUTH.session ? chip('toPassword', '', 'Change my password', false) + chip('logout', '', 'Log out', false) : chip('toLogin', '', 'Log in', false)) + '</div></section>' +
       '<section style="' + card + '"><h2 style="font-size:17px;line-height:22px;font-weight:700">Your data</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">Your body, check-up and workouts are saved only on this phone. If you turn on closed-app reminders, the server keeps your gym days, time and time zone. If you clear Safari or Chrome data, they are gone. Save a backup now and then, or to move to a new phone.</p><div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">' + chip('backup', '', 'Save a backup', false) + chip('pickBackup', '', 'Restore', false) + '</div>' +
       (S.bak ? '<div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">' + note('This backup has ' + S.bak.training.log.length + ' workouts. It replaces what is on this phone now.') + redBtn('restore', 'Replace my data') + '</div>' : S.bakMsg ? '<div style="margin-top:12px">' + note(S.bakMsg) + '</div>' : '') +
       '<button type="button" data-act="wipe" class="tap" style="margin-top:12px;height:44px;padding:0 18px;border:0;border-radius:999px;background:' + (S.wipe ? '#D92316' : '#EEF2FD') + ';font-size:16px;font-weight:700;color:' + (S.wipe ? '#FFFFFF' : '#B31B10') + '">' + (S.wipe ? 'Tap again to delete' : 'Delete my data') + '</button></section>' +
@@ -686,12 +700,12 @@ h1,h2,p{margin:0}
   // ---- Reminders when EasyFit is closed: the server knows only the days, the time and the time zone ----
   function canPush() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Notification.permission === 'granted'; }
   function pushRow(method, query, body, token) {
-    return (token ? Promise.resolve(token) : freshToken()).then(function (t) {
+    return (token ? Promise.resolve(token) : A.token()).then(function (t) {
       if (!t) throw { code: AUTH.session ? 'offline' : 'login' };
-      return config().then(function (c) {
-        if (!c) throw { code: NONET ? 'offline' : 'not_set_up' };
-        return fetch(c.url.replace(/\/$/, '') + '/rest/v1/reminders' + query, { method: method, keepalive: true, headers: { apikey: c.anon, authorization: 'Bearer ' + t, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' }, body: body ? JSON.stringify(body) : undefined })
-          .catch(function () { throw { code: 'offline' }; }).then(function (r) { if (!r.ok) throw { code: r.status === 404 ? 'not_set_up' : 'failed' }; });
+      return A.check().then(function (c) {
+        if (!c) throw { code: A.state === 'offline' || A.state === 'server' ? 'offline' : 'not_set_up' };
+        return fetch(c.url + '/rest/v1/reminders' + query, { method: method, keepalive: true, headers: { apikey: c.anon, authorization: 'Bearer ' + t, 'content-type': 'application/json', prefer: 'resolution=merge-duplicates,return=minimal' }, body: body ? JSON.stringify(body) : undefined })
+          .catch(function () { throw { code: 'offline' }; }).then(function (r) { if (!r.ok) throw { code: r.status === 404 ? 'not_set_up' : r.status > 500 ? 'offline' : 'failed' }; });
       });
     });
   }
@@ -714,12 +728,19 @@ h1,h2,p{margin:0}
     clearTimeout(syncPush.t);
     syncPush.t = setTimeout(function () {
       if (!SCH.notify || !canPush()) return;
-      var set = function (on, why) { SCH.push = on; SCH.pushWhy = why || ''; saveSch(); if (current === 'schedule') render(false); };
+      var me = SCH; // somebody else can log in while we wait: then nothing of this person is sent or saved
+      var set = function (on, why) { if (SCH !== me) return; SCH.push = on; SCH.pushWhy = why || ''; saveSch(); if (current === 'schedule') render(false); };
       if (!AUTH.session) return set(false, 'login');
-      var today = ST.log.some(function (l) { return l.date === iso(); }) ? iso() : null;
-      savePushText().then(function () { return navigator.serviceWorker.ready; }).then(pushSub).then(function (sub) {
-        if (!SCH.notify || !AUTH.session) return sub.unsubscribe(); // turned off or logged out while waiting
-        return pushRow('POST', '?on_conflict=endpoint', { endpoint: sub.endpoint, days: SCH.days.map(function (on, i) { return on ? i + 1 : 0; }).filter(Boolean), mins: hm()[0] * 60 + hm()[1], lead: SCH.lead, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, skip: today })
+      var today = ST.log.some(function (l) { return l.date === iso(); }) ? iso() : null, tok;
+      leaving.then(function () { return A.token(); }).then(function (t) {
+        if (SCH !== me) throw { code: 'offline' };
+        if (!t) throw { code: AUTH.session ? 'offline' : 'login' };
+        tok = t; return savePushText();
+      }).then(function () { return navigator.serviceWorker.ready; }).then(pushSub).then(function (sub) {
+        if (SCH !== me) return SCH.notify && AUTH.session ? null : sub.unsubscribe();
+        if (!SCH.notify) return sub.unsubscribe(); // turned off while waiting
+        return pushRow('POST', '?on_conflict=endpoint', { endpoint: sub.endpoint, days: SCH.days.map(function (on, i) { return on ? i + 1 : 0; }).filter(Boolean), mins: hm()[0] * 60 + hm()[1], lead: SCH.lead, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, skip: today }, tok)
+          .then(function () { if (SCH !== me) return leavePush(tok); })
           .then(function () { syncPush.again = false; set(true); });
       }).catch(function (e) { if (!e || e.code !== 'offline') set(false, e && e.code || 'failed'); else if (!SCH.push) set(false, 'offline');
         // The phone's push service can fail the first time: try once more.
@@ -727,20 +748,27 @@ h1,h2,p{margin:0}
       });
     }, 800);
   }
-  /** Stop the closed-app reminders on this phone. Ends within 3 seconds, also with a bad connection. */
+  /** Stop the closed-app reminders on this phone. */
   function stopPush() {
     clearTimeout(syncPush.t);
-    if (!SCH.push || !('serviceWorker' in navigator)) return Promise.resolve();
+    if (!SCH.push) return Promise.resolve();
     SCH.push = false; SCH.pushWhy = ''; saveSch();
-    var token = AUTH.session && AUTH.session.access; // logging out clears it before the answer comes
+    return leavePush(AUTH.session && AUTH.session.access); // logging out clears it before the answer comes
+  }
+  /** Take this phone off the list. Without a login only the phone stops listening, and the server forgets it later.
+   *  Ends within 3 seconds, also with a bad connection. */
+  var leaving = Promise.resolve();
+  function leavePush(token) {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return Promise.resolve();
     var job = navigator.serviceWorker.ready.then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) {
       if (!sub) return;
-      return Promise.all([sub.unsubscribe(), pushRow('DELETE', '?endpoint=eq.' + encodeURIComponent(sub.endpoint), null, token)]);
+      return Promise.all([sub.unsubscribe(), caches.delete('push-data'), token && pushRow('DELETE', '?endpoint=eq.' + encodeURIComponent(sub.endpoint), null, token)]);
     }).catch(function () {});
-    return Promise.race([job, new Promise(function (ok) { setTimeout(ok, 3000); })]);
+    leaving = Promise.race([job, new Promise(function (ok) { setTimeout(ok, 3000); })]);
+    return leaving;
   }
   function checkReminder() {
-    if (SCH.push) return; // the server sends them
+    if (SCH.push || needsLogin() || AUTH.ask) return; // the server sends them, or nobody is here
     if (!SCH.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
     var now = new Date(), i = dayIdx(now);
     if (!SCH.days[i]) return;
@@ -755,136 +783,80 @@ h1,h2,p{margin:0}
     else try { new Notification(title, opts); } catch (e) {}
   }
 
-  // ---- Accounts: email and password through Supabase's web API (no library), like ADHD Planner ----
-  // The Supabase address and public key come from /api/config (set in Vercel), so nothing is in git.
-  var AUTH = (function () { try { return JSON.parse(localStorage.getItem('easyfit-auth')) || {}; } catch (e) { return {}; } })();
-  function saveAuth() { try { localStorage.setItem('easyfit-auth', JSON.stringify(AUTH)); } catch (e) {} }
-  var MIN_PASSWORD = 6;
-  function freshL() { return { mode: AUTH.hadAccount ? 'have' : 'new', email: (AUTH.session && AUTH.session.email) || AUTH.lastEmail || '', password: '', show: false, busy: false, msg: '', forgot: false, sent: false, code: '', newPw: '', codeOk: false }; }
+  // ---- Accounts: accounts.js talks to Supabase, this part shows it ----
+  var A = EasyAccounts.create({
+    store: localStorage, plan: P, fetch: function (u, o) { return fetch(u, o); },
+    onLeave: function (token) { clearTimeout(syncPush.t); leavePush(token); },
+    onEnter: function () { S = freshS(); MSG = { notify: '', cal: '' }; loadMe(); syncPush(); },
+    onExpire: function () { S = freshS(); loadMe(); L = freshL(); if (location.hash === '#login') render(true); else location.hash = '#login'; }
+  });
+  var AUTH = A.auth, say = EasyAccounts.say, MIN_PASSWORD = EasyAccounts.MIN_PASSWORD, SITE = 'https://easyfit-iota.vercel.app';
+  function freshL() {
+    return { mode: AUTH.hadAccount || AUTH.expired ? 'have' : 'new', email: (AUTH.session && AUTH.session.email) || AUTH.lastEmail || '', password: '', show: false, busy: false,
+      msg: AUTH.expired ? 'Please log in again. Your workouts are still on this phone.' : '', forgot: false, sent: false, code: '', newPw: '', codeOk: false, owner: false };
+  }
   var L = freshL();
-  var CFG = null, NONET = false;
   function looksLikeEmail(t) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t.trim()); }
   function needsLogin() { return !AUTH.session && !AUTH.localOnly; }
-  function config() {
-    if (CFG) return Promise.resolve(CFG);
-    return fetch('api/config', { cache: 'no-store' })
-      .then(function (r) { NONET = false; return r.ok ? r.json() : {}; }, function () { NONET = true; return {}; })
-      .catch(function () { return {}; })
-      .then(function (c) { if (c && c.url && c.anon) CFG = c; return CFG; });
-  }
-  /** Call Supabase Auth. Rejects with { code } so the message can stay gentle. */
-  function sb(path, body, token, method) {
-    return config().then(function (c) {
-      if (!c) throw { code: NONET ? 'offline' : 'not_set_up' };
-      var h = { apikey: c.anon, 'content-type': 'application/json' };
-      if (token) h.authorization = 'Bearer ' + token;
-      return fetch(c.url.replace(/\/$/, '') + '/auth/v1/' + path, { method: method || 'POST', headers: h, body: body ? JSON.stringify(body) : undefined })
-        .catch(function () { throw { code: 'offline' }; })
-        .then(function (r) {
-          return r.json().catch(function () { return {}; }).then(function (d) {
-            if (!r.ok) throw { code: d.error_code || d.error || '', status: r.status };
-            return d;
-          });
-        });
-    });
-  }
-  /** What to say when an account step did not work. Never blames the person. */
-  function gentle(e) {
-    switch (e && e.code) {
-      case 'invalid_credentials': case 'invalid_grant': return 'That email and password don’t match. Check both, or tap “I’m new” if you don’t have an account yet.';
-      case 'user_already_exists': case 'email_exists': return 'You already have an account with this email. Type its password to log in.';
-      case 'weak_password': return 'Let’s make the password a little longer: ' + MIN_PASSWORD + ' characters or more.';
-      case 'email_address_invalid': case 'validation_failed': return 'This email doesn’t seem to work. Could you check the spelling?';
-      case 'email_not_confirmed': return 'This account still needs to be confirmed. Check your email for a link.';
-      case 'otp_expired': return 'That code didn’t work, or it is too old. Check it, or send a new one.';
-      case 'email_address_not_authorized': return 'EasyFit can’t send emails yet. Ask the app owner to turn on email in Supabase.';
-      case 'over_request_rate_limit': case 'over_email_send_rate_limit': return 'Lots of tries just now. Take a short break, then try again.';
-      case 'not_set_up': return 'Accounts aren’t set up in this version yet. You can continue without an account.';
-      case 'offline': return 'I can’t reach the internet right now. Try again in a moment?';
-    }
-    return 'Hmm, that didn’t work. Try again in a moment?';
-  }
-  /** Keep a login from Supabase. False when there was no login in the answer. */
-  function keep(d) {
-    if (!d || !d.access_token) return false;
-    var email = (d.user && d.user.email) || L.email.trim();
-    if (AUTH.localOnly || AUTH.fromPhone) adopt(email);
-    AUTH.fromPhone = false;
-    AUTH.session = { access: d.access_token, refresh: d.refresh_token, exp: Date.now() + (d.expires_in || 3600) * 1000, email: email };
-    AUTH.localOnly = false; AUTH.hadAccount = true; AUTH.lastEmail = email; saveAuth(); loadMe(); if (!SCH.push) syncPush();
-    return true;
-  }
-  /** What was saved on this phone without an account goes to the new account, if it is still empty. */
-  function adopt(email) {
-    try {
-      if (localStorage.getItem('easyfit-health:' + email) || !localStorage.getItem('easyfit-health:phone')) return;
-      ['health', 'training', 'extra', 'workout', 'saved'].forEach(function (k) {
-        var v = localStorage.getItem('easyfit-' + k + ':phone');
-        if (v) { localStorage.setItem('easyfit-' + k + ':' + email, v); localStorage.removeItem('easyfit-' + k + ':phone'); }
-      });
-    } catch (e) {}
+  function firstPage() { return P.missing(H) ? '#goal' : '#today'; }
+  /** The login page looks first if accounts are switched on. */
+  function checkLogin() {
+    if (checkLogin.busy) return;
+    checkLogin.busy = true;
+    A.check(true).then(function () { checkLogin.busy = false; if (current === 'login') render(false); });
   }
   /** Links in Supabase's emails come back here with the login, or an error, after the #. */
   function emailLink() {
     var q = new URLSearchParams(location.hash.slice(1)), t = q.get('access_token'), email = '';
     if (!t && !q.get('error_code') && !q.get('error')) return;
     history.replaceState(null, '', '#login');
-    if (!t) { L = freshL(); L.mode = 'have'; L.forgot = true; L.msg = 'That link is too old, or was already used. Ask for a new code.'; return; }
+    if (!t) { L = freshL(); L.mode = 'have'; L.forgot = true; L.msg = 'That link is too old, or was already used. Ask for a new one.'; return; }
     try { email = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).email || ''; } catch (e) {}
-    if (!email || !keep({ access_token: t, refresh_token: q.get('refresh_token'), expires_in: +q.get('expires_in'), user: { email: email } })) return;
+    if (!email || !A.enter({ access_token: t, refresh_token: q.get('refresh_token'), expires_in: +q.get('expires_in'), user: { email: email } })) return;
     L = freshL();
     if (q.get('type') === 'recovery') { L.forgot = L.sent = L.codeOk = true; }
   }
-  /** A login token that is still good (renewed when it is about to run out), or null. */
-  function freshToken() {
-    var s0 = AUTH.session;
-    if (!s0) return Promise.resolve(null);
-    if (Date.now() < s0.exp - 60000) return Promise.resolve(s0.access);
-    return sb('token?grant_type=refresh_token', { refresh_token: s0.refresh })
-      .then(function (d) { return AUTH.session === s0 && keep(d) ? AUTH.session.access : null; })
-      .catch(function (e) { if (e && e.status >= 400 && e.status < 500) { AUTH.session = null; saveAuth(); } return null; });
-  }
   function authStop(msg) { L.busy = false; L.msg = msg || ''; if (current === 'login') render(false); }
+  function authFail(e) { if (e.code === 'user_already_exists' || e.code === 'email_exists') { L.mode = 'have'; L.password = ''; } authStop(say(e)); }
+  var SHORT = 'Let’s make the password a little longer: ' + MIN_PASSWORD + ' characters or more.';
   function submitAuth() {
     if (L.busy) return;
     if (!looksLikeEmail(L.email)) return authStop('Type your email first, like name@example.com.');
     if (!L.password) return authStop('Now type your password.');
-    if (L.mode === 'new' && L.password.length < MIN_PASSWORD) return authStop('Let’s make the password a little longer: ' + MIN_PASSWORD + ' characters or more.');
+    if (L.mode === 'new' && L.password.length < MIN_PASSWORD) return authStop(SHORT);
     L.busy = true; L.msg = ''; render(false);
-    var creds = { email: L.email.trim(), password: L.password }, isNew = L.mode === 'new';
-    var logIn = function () { return sb('token?grant_type=password', creds).then(keep); };
-    var job = !isNew ? logIn() : sb('signup', creds)
-      .then(function (d) { if (!keep(d)) throw { code: 'email_not_confirmed' }; })
-      .catch(function (e) {
-        if (e.code !== 'user_already_exists' && e.code !== 'email_exists') throw e;
-        // Same email and the right password: they just want to get in.
-        return logIn().catch(function () { L.mode = 'have'; L.password = ''; throw e; });
-      });
-    job.then(function () { L = freshL(); location.hash = isNew || P.missing(H) ? '#goal' : '#today'; }, function (e) { authStop(gentle(e)); });
+    (L.mode === 'new' ? A.signUp : A.logIn)(L.email, L.password).then(function () { L = freshL(); location.hash = firstPage(); }, authFail);
   }
   function sendCode() {
     if (L.busy) return;
     if (!looksLikeEmail(L.email)) return authStop('Type your email first, like name@example.com.');
     L.busy = true; L.msg = ''; render(false);
-    sb('recover?redirect_to=' + encodeURIComponent(location.origin + location.pathname), { email: L.email.trim() }).then(function () { L.sent = true; L.code = ''; authStop(''); }, function (e) { authStop(gentle(e)); });
+    A.sendReset(L.email, location.origin + location.pathname).then(function () { L.sent = true; L.code = ''; authStop(''); }, authFail);
   }
   function saveNewPassword() {
     if (L.busy) return;
-    if (!L.codeOk && L.code.length < 6) return authStop('Type the code from the email first.');
-    if (L.newPw.length < MIN_PASSWORD) return authStop('Let’s make the password a little longer: ' + MIN_PASSWORD + ' characters or more.');
+    if (!L.codeOk && L.code.length < 6) return authStop('Type the code from the email first, or tap the link in it.');
+    if (L.newPw.length < MIN_PASSWORD) return authStop(SHORT);
     L.busy = true; L.msg = ''; render(false);
     // The code works only once: after it, only the password still has to be saved.
-    var check = L.codeOk ? Promise.resolve() : sb('verify', { type: 'recovery', email: L.email.trim(), token: L.code }).then(function (d) { keep(d); L.codeOk = true; });
-    check
-      .then(function () { return sb('user', { password: L.newPw }, AUTH.session && AUTH.session.access, 'PUT').catch(function (e) { if (e.code !== 'same_password') throw e; }); })
-      .then(function () { L = freshL(); location.hash = '#today'; }, function (e) { authStop(gentle(e)); });
+    (L.codeOk ? Promise.resolve() : A.useCode(L.email, L.code).then(function () { L.codeOk = true; }))
+      .then(function () { return A.newPassword(L.newPw); })
+      .then(function () { L = freshL(); location.hash = firstPage(); }, authFail);
+  }
+  function changePassword() {
+    var p = S.pw, me = S, stop = function (t) { if (S !== me) return; p.busy = false; p.msg = t; if (current === 'password') render(false); };
+    if (p.busy) return;
+    if (!p.cur) return stop('Type the password you have now first.');
+    if (p.next.length < MIN_PASSWORD) return stop(SHORT);
+    p.busy = true; p.msg = ''; render(false);
+    A.changePassword(p.cur, p.next).then(function () { if (S !== me) return; S.pw = freshS().pw; S.pwOk = true; location.hash = '#schedule'; }, function (e) { stop(say(e)); });
   }
   function logOut() {
     var t = AUTH.session && AUTH.session.access;
     // First take this phone off the reminder list: that still needs the login.
     var off = stopPush();
-    if (t) off.then(function () { sb('logout', null, t).catch(function () {}); });
-    AUTH.session = null; AUTH.localOnly = false; saveAuth(); S.chat = [];
+    if (t) off.then(function () { A.call('logout?scope=local', null, t).catch(function () {}); });
+    A.logOut(); S = freshS(); MSG = { notify: '', cal: '' }; loadMe();
     L = freshL(); location.hash = '#login';
   }
 
@@ -901,6 +873,8 @@ h1,h2,p{margin:0}
     X = read('extra', { date: '', add: [] });
     WK = read('workout', {}); if (!WK.items) WK = null;
     S.saved = read('saved', {});
+    var p = read('schedule', {}); SCH = freshSch();
+    if (p.days && p.days.length === 7) Object.assign(SCH, p, { saved: true });
     ST.notes = ST.notes || {};
     if (!ST.badges) { ST.badges = {}; award(); }
     CK = { step: 0, raw: {} };
@@ -1103,11 +1077,27 @@ h1,h2,p{margin:0}
     var ghost = 'width:100%;height:56px;flex:none;border-radius:999px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.16);font-size:17px;font-weight:700;color:#FFFFFF;';
     var link = 'min-height:44px;align-self:center;padding:0 12px;border:0;background:none;font-size:16px;font-weight:600;color:#FFFFFF;text-decoration:underline;text-underline-offset:3px;';
     var main = 'width:100%;height:56px;flex:none;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(90,0,0,.3);' + (L.busy ? 'opacity:.75;' : '');
+    var white = 'padding:18px 20px;border-radius:28px;background:rgba(255,255,255,.94);color:#0F1220;';
     var msg = '<p id="authMsg" role="status" style="' + (L.msg ? '' : 'display:none;') + 'padding:12px 16px;border-radius:22px;background:rgba(255,255,255,.92);font-size:15px;line-height:21px;font-weight:600;color:#0F1220;text-align:center">' + esc(L.msg) + '</p>';
     var sub = L.forgot ? 'It happens to everyone. Let’s get you back in.' : L.mode === 'new' ? 'Make a free account to use your coach. Your body and health details stay on this phone.' : 'Welcome back. Log in to use your coach.';
     var emailIn = '<label style="display:block"><span class="sr">Your email</span><input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Your email" value="' + esc(L.email) + '" style="' + field + '"></label>';
-    var body;
-    if (!L.forgot) {
+    var body, stay = 'Continue without an account';
+    if (A.state !== 'on') {
+      // Never show a form that cannot work.
+      var off = A.state === 'off', wait = A.state === 'unknown', net = A.state === 'offline' || A.state === 'server';
+      sub = wait ? 'One moment…' : 'You can use EasyFit now. Everything stays on this phone.';
+      stay = '';
+      body = (L.msg ? msg : '') + (wait ? '' : '<div role="status" style="' + white + '"><h2 style="font-size:20px;line-height:26px;font-weight:700">' + (off ? 'Accounts are not switched on yet' : net ? 'I can’t log you in right now' : 'Accounts need a small fix') + '</h2><p style="margin-top:4px;font-size:16px;line-height:22px;color:#3B4258">' +
+        (off ? 'You don’t need one to train.' : say({ code: A.state })) + '</p></div>') +
+        '<button type="button" data-act="skipLogin" class="tap" style="' + main + '">Continue on this phone</button>' +
+        (net ? '<button type="button" data-act="tryAccounts" class="tap" style="' + ghost + '">Try again</button>' : '') +
+        (wait || net ? '' : '<button type="button" data-act="owner" aria-expanded="' + L.owner + '" class="tap" style="' + link + 'font-size:15px">I own this app</button>') +
+        (L.owner && !wait && !net ? '<section style="' + white + '"><h2 style="font-size:20px;line-height:26px;font-weight:700">Switch accounts on</h2><ol style="margin:10px 0 0;padding:0 0 0 22px;display:flex;flex-direction:column;gap:12px;font-size:16px;line-height:22px;overflow-wrap:anywhere">' +
+          '<li>On <b>supabase.com</b>, make a new free project, only for EasyFit. Pick a region in Europe.</li>' +
+          '<li>In Supabase, open Authentication, Sign In / Providers, Email. Turn off “Confirm email”. Then open URL Configuration and put <b>' + SITE + '</b> in Site URL and in Redirect URLs.</li>' +
+          '<li>In Supabase, open Settings, API Keys. Copy the publishable key and the project address. In Vercel, open EasyFit, Settings, Environment Variables. Add the address as <b>SUPABASE_URL</b> and the key as <b>SUPABASE_ANON_KEY</b>. Then redeploy.</li>' +
+          '<li>Open <a href="' + SITE + '/api/config" target="_blank" rel="noopener" style="color:#2456E6;font-weight:600">' + SITE.slice(8) + '/api/config</a>. You must see the address and the key, not {}. When everybody has an account, turn off new sign-ups in Supabase.</li></ol></section>' : '');
+    } else if (!L.forgot) {
       var tabs = [['new', 'I’m new'], ['have', 'I have an account']].map(function (t) {
         var on = L.mode === t[0];
         return '<button type="button" role="tab" aria-selected="' + on + '" data-act="authMode" data-arg="' + t[0] + '" class="tap" style="flex:1;height:46px;border:0;border-radius:999px;font-size:16px;font-weight:' + (on ? 700 : 600) + ';background:' + (on ? '#FFFFFF' : 'transparent') + ';color:' + (on ? '#0F1220' : '#FFFFFF') + ';box-shadow:' + (on ? '0 4px 12px rgba(10,30,120,.2)' : 'none') + '">' + t[1] + '</button>';
@@ -1122,9 +1112,9 @@ h1,h2,p{margin:0}
         (L.mode === 'have' ? '<button type="button" data-act="forgot" class="tap" style="' + link + '">Forgot my password</button>' : '');
     } else {
       body = '<form id="reset" novalidate style="display:flex;flex-direction:column;gap:12px">' +
-        (!L.sent ? emailIn + msg + '<button type="submit" class="tap" style="' + main + '">' + (L.busy ? 'Sending…' : 'Email me a code') + '</button>'
-          : (!L.codeOk ? '<p style="font-size:16px;line-height:22px;color:#FFFFFF;text-align:center">If ' + esc(L.email.trim()) + ' has an account, an email is on its way. Type its code here, or tap its link. Look in spam too.</p>' +
-              '<label style="display:block"><span class="sr">Code from the email</span><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code from the email" value="' + esc(L.code) + '" style="' + field + 'letter-spacing:.08em"></label>' : '') +
+        (!L.sent ? emailIn + msg + '<button type="submit" class="tap" style="' + main + '">' + (L.busy ? 'Sending…' : 'Email me') + '</button><p style="font-size:15px;line-height:21px;color:rgba(255,255,255,.92);text-align:center">EasyFit may not be able to email everyone yet. If nothing comes, ask the app owner.</p>'
+          : (!L.codeOk ? '<p style="font-size:16px;line-height:22px;color:#FFFFFF;text-align:center">If ' + esc(L.email.trim()) + ' has an account, an email is on its way. Tap its link, or type its code here if it has one. Look in spam too. No email after 10 minutes? Ask the app owner to help you.</p>' +
+              '<label style="display:block"><span class="sr">Code from the email</span><input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="Code, if there is one" value="' + esc(L.code) + '" style="' + field + 'letter-spacing:.08em"></label>' : '') +
             '<label style="display:block"><span class="sr">New password</span><input id="npw" type="password" autocomplete="new-password" autocapitalize="none" maxlength="72" placeholder="New password (' + MIN_PASSWORD + '+ characters)" value="' + esc(L.newPw) + '" style="' + field + '"></label>' +
             msg + '<button type="submit" class="tap" style="' + main + '">' + (L.busy ? 'Saving…' : 'Save and log in') + '</button>' +
             (!L.codeOk ? '<button type="button" data-act="resend" class="tap" style="' + ghost + '">Send it again</button>' : '')) +
@@ -1137,11 +1127,33 @@ h1,h2,p{margin:0}
       '<h1 style="margin-top:8px;font-size:34px;line-height:40px;font-weight:800;letter-spacing:-.02em;text-align:center">Welcome to EasyFit</h1>' +
       '<p style="align-self:center;max-width:310px;font-size:17px;line-height:24px;color:rgba(255,255,255,.92);text-align:center">' + sub + '</p>' +
       '<div style="margin-top:10px;display:flex;flex-direction:column;gap:12px">' + body + '</div>' +
-      '<button type="button" data-act="skipLogin" class="tap" style="' + link + 'margin-top:4px">Continue without an account</button>' +
+      (stay ? '<button type="button" data-act="skipLogin" class="tap" style="' + link + 'margin-top:4px">' + stay + '</button>' : '') +
       '</div></div>';
   };
 
-  var TITLES = { login: 'Log in', goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Machines', tutorial: 'Exercise', check: 'Check-up', result: 'Your check-up', rate: 'How was it?', workout: 'Workout', coach: 'Coach', progress: 'Progress', schedule: 'Schedule' };
+  /** After a login, when there is data from "no account" on this phone. Nothing moves without an answer. */
+  screens.move = function () {
+    var mine = A.mineHas();
+    return '<div class="scr noscroll" style="overflow-y:auto;background:' + BLUE + ';color:#FFFFFF">' + rings(-35, 40, 460, 300) +
+      '<div style="position:relative;min-height:100%;padding:80px 24px 36px;display:flex;flex-direction:column;justify-content:flex-end;gap:14px">' +
+      '<h1 style="font-size:34px;line-height:40px;font-weight:800;letter-spacing:-.02em">Is the EasyFit data on this phone yours?</h1>' +
+      '<p style="font-size:17px;line-height:24px;color:rgba(255,255,255,.94)">Someone used EasyFit here without an account. If it was you, your check-up, workouts and schedule can move to your account.' + (mine ? ' They are added to what your account already has, and the stricter limits stay.' : '') + '</p>' +
+      '<p style="padding:14px 18px;border-radius:24px;background:rgba(255,255,255,.94);font-size:16px;line-height:22px;color:#0F1220"><b>Was it somebody else, or are you not sure?</b> Tap No. Their safety limits are not right for you. Their data stays where it is.</p>' +
+      (S.moveMsg ? note(S.moveMsg) : '') + '<div style="margin-top:6px;display:flex;flex-direction:column;gap:12px">' +
+      '<button type="button" data-act="move" data-arg="yes" class="tap" style="width:100%;height:56px;flex:none;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(90,0,0,.3)">Yes, move it to my account</button>' +
+      '<button type="button" data-act="move" data-arg="no" class="tap" style="width:100%;height:56px;flex:none;border-radius:999px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.16);font-size:18px;font-weight:700;color:#FFFFFF">' + (mine ? 'No, keep my account as it is' : 'No, start fresh') + '</button></div></div></div>';
+  };
+  screens.password = function () {
+    var p = S.pw, f = function (id, label, v, auto) { return '<label style="display:block;font-size:16px;line-height:22px;font-weight:600">' + label + '<input id="' + id + '" type="password" autocomplete="' + auto + '" autocapitalize="none" maxlength="72" value="' + esc(v) + '" style="' + FIN + 'margin-top:6px;width:100%;font-size:17px"></label>'; };
+    return '<div class="scr noscroll" style="overflow-y:auto;background:' + LIGHT + '">' + roundBtn('#schedule', 'Back to schedule', icon('M14.5 5.5 8 12l6.5 6.5', '#0F1220', 22, 2.2), 16) +
+      '<div style="padding:120px 14px 40px"><h1 style="padding:0 6px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Change my password</h1>' +
+      '<form id="chpw" novalidate style="margin-top:16px;padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);display:flex;flex-direction:column;gap:16px"><p style="font-size:16px;line-height:22px;color:#3B4258;overflow-wrap:anywhere">' + esc(AUTH.session.email) + '</p>' +
+      f('pwCur', 'Your password now', p.cur, 'current-password') + f('pwNext', 'New password (' + MIN_PASSWORD + '+ characters)', p.next, 'new-password') + (p.msg ? note(p.msg) : '') +
+      '<button type="submit" class="tap" style="width:100%;height:56px;flex:none;font-size:18px;' + RED + (p.busy ? 'opacity:.75' : '') + '">' + (p.busy ? 'Saving…' : 'Save my new password') + '</button>' +
+      '<p style="font-size:15px;line-height:21px;color:#3B4258">Forgot it? Log out, then tap “Forgot my password”.</p></form></div></div>';
+  };
+
+  var TITLES = { login: 'Log in', move: 'Your data', password: 'Change my password', goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Machines', tutorial: 'Exercise', check: 'Check-up', result: 'Your check-up', rate: 'How was it?', workout: 'Workout', coach: 'Coach', progress: 'Progress', schedule: 'Schedule' };
   var phone = document.getElementById('phone');
   var current = null;
   function render(animate) {
@@ -1155,7 +1167,14 @@ h1,h2,p{margin:0}
     if (!screens[name]) name = 'goal';
     // Nobody logged in yet: the login page comes first. (The reset code logs you in: stay until the new password is saved.)
     if (name !== 'login' && needsLogin()) { name = 'login'; history.replaceState(null, '', '#login'); }
-    else if (name === 'login' && AUTH.session && !L.forgot) { name = 'today'; history.replaceState(null, '', '#today'); }
+    else if (AUTH.session && !(name === 'login' && L.forgot)) {
+      if (AUTH.ask && !A.guestHas()) { AUTH.ask = false; A.save(); }
+      if (AUTH.ask) { if (name !== 'move') { name = 'move'; history.replaceState(null, '', '#move'); } }
+      else if (name === 'login' || name === 'move') { name = 'today'; history.replaceState(null, '', '#today'); }
+    }
+    if ((name === 'password' || name === 'move') && !AUTH.session) { name = 'schedule'; history.replaceState(null, '', '#schedule'); }
+    if (name !== 'schedule') S.pwOk = false;
+    if (name !== 'password') S.pw = freshS().pw;
     var keepScroll = !animate && phone.firstElementChild ? (phone.querySelector('.scr.noscroll, .scr > .noscroll') || {}).scrollTop : 0;
     phone.innerHTML = screens[name]();
     var root = phone.firstElementChild;
@@ -1167,6 +1186,7 @@ h1,h2,p{margin:0}
     }
     document.title = 'EasyFit: ' + TITLES[name];
     current = name; keepAwake();
+    if (name === 'login' && animate && A.state !== 'on') checkLogin();
     if (name === 'coach' && animate === 'chat') { var c = document.getElementById('chat'); c.scrollTop = c.scrollHeight; }
   }
   function toggle(list, a) { var i = list.indexOf(a); if (i < 0) list.push(a); else list.splice(i, 1); }
@@ -1201,7 +1221,7 @@ h1,h2,p{margin:0}
     ckBack: function () { CK.step--; CK.msg = ''; render(true); phone.firstElementChild.scrollTop = 0; return true; },
     ckNext: function () { checkNext(); return true; },
     useDays: function () { SCH.days = P.bestDays(H, chk()); saveSch(); syncPush(); },
-    wipe: function () { if (!S.wipe) { S.wipe = true; return; } stopPush(); SCH.notify = false; saveSch(); ['health', 'training', 'extra', 'workout', 'saved'].forEach(function (k) { write(k, null); }); S.chat = []; loadMe(); location.hash = '#goal'; return true; },
+    wipe: function () { if (!S.wipe) { S.wipe = true; return; } stopPush(); EasyAccounts.KINDS.forEach(function (k) { write(k, null); }); S = freshS(); loadMe(); location.hash = '#goal'; return true; },
     logKg: function () {
       var v = parseFloat(document.getElementById('kgNow').value.replace(',', '.'));
       S.kgMsg = v >= 30 && v <= 300 ? '' : 'Type your weight in kg, between 30 and 300.';
@@ -1248,9 +1268,13 @@ h1,h2,p{margin:0}
     forgot: function () { L.forgot = true; L.sent = false; L.msg = ''; },
     resend: function () { L.sent = false; L.msg = ''; },
     backToLogin: function () { L.forgot = false; L.msg = ''; },
-    skipLogin: function () { AUTH.localOnly = true; saveAuth(); loadMe(); location.hash = '#goal'; return true; },
+    skipLogin: function () { A.stayLocal(); S = freshS(); loadMe(); location.hash = firstPage(); return true; },
+    tryAccounts: function () { A.state = 'unknown'; checkLogin(); },
+    owner: function () { L.owner = !L.owner; },
+    move: function (a) { if (!A.answer(a === 'yes')) { S.moveMsg = 'That didn’t work: this phone may be full. Nothing changed.'; return; } S = freshS(); loadMe(); syncPush(); location.hash = firstPage(); return true; },
+    toPassword: function () { location.hash = '#password'; return true; },
     logout: function () { logOut(); return true; },
-    toLogin: function () { AUTH.fromPhone = AUTH.localOnly; AUTH.localOnly = false; saveAuth(); L = freshL(); location.hash = '#login'; return true; },
+    toLogin: function () { if (AUTH.session) { A.expire(); return true; } AUTH.localOnly = false; A.save(); L = freshL(); location.hash = '#login'; return true; },
     swap: function (a) {
       if (why(a) || !startWorkout()) return;
       var at = WK.items.map(function (i) { return i.id; }).indexOf(a), g = P.BY[a].group;
@@ -1273,6 +1297,7 @@ h1,h2,p{margin:0}
     if (e.target.dataset.note) { ST.notes[e.target.dataset.note] = e.target.value.slice(0, 60); return saveST(); }
     if (e.target.dataset.f || e.target.dataset.pain) return typed(e.target);
     if (id === 'search') { S.q = e.target.value; document.getElementById('grid').innerHTML = machineGrid(); }
+    if (id === 'pwCur' || id === 'pwNext') S.pw[id === 'pwCur' ? 'cur' : 'next'] = e.target.value;
     if (id === 'em' || id === 'pw' || id === 'code' || id === 'npw') {
       if (id === 'code') e.target.value = e.target.value.replace(/\D/g, '');
       L[{ em: 'email', pw: 'password', code: 'code', npw: 'newPw' }[id]] = e.target.value;
@@ -1281,6 +1306,7 @@ h1,h2,p{margin:0}
   });
   phone.addEventListener('submit', function (e) {
     if (e.target.id === 'auth') { e.preventDefault(); return submitAuth(); }
+    if (e.target.id === 'chpw') { e.preventDefault(); return changePassword(); }
     if (e.target.id === 'reset') { e.preventDefault(); return L.sent ? saveNewPassword() : sendCode(); }
     if (e.target.id !== 'ask') return;
     e.preventDefault();
@@ -1294,6 +1320,13 @@ h1,h2,p{margin:0}
   });
   setInterval(checkReminder, 20000);
   document.addEventListener('visibilitychange', function () { checkReminder(); tick(); keepAwake(); });
+  window.addEventListener('online', function () { if (current === 'login' && A.state !== 'on') checkLogin(); });
+  // Another tab logged in or out: start again with that person.
+  window.addEventListener('storage', function (e) {
+    if (e.key !== 'easyfit-auth') return;
+    var o = A.saved(), who = function (x) { return x.session ? x.session.email : x.localOnly ? 'phone' : ''; };
+    if (who(o) !== who(AUTH)) location.reload();
+  });
   try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
   window.addEventListener('hashchange', function () { emailLink(); render(true); });
   setInterval(tick, 500);
@@ -1319,6 +1352,7 @@ h1,h2,p{margin:0}
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
   emailLink();
   render(true);
+  A.token(); // renew the login if it is time, so an old one is noticed when the app opens
   syncPush();
 })();
 </script>

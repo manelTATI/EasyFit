@@ -37,7 +37,7 @@ test('no safe list, another website, or no login: no answer', async () => {
   assert.equal((await ask({ messages: good.messages })).status, 400);
   assert.equal((await ask(good, { origin: 'https://evil.test' })).status, 403);
   process.env.SUPABASE_URL = 'https://x.supabase.co';
-  process.env.SUPABASE_ANON_KEY = 'anon';
+  process.env.SUPABASE_ANON_KEY = 'sb_publishable_x';
   assert.equal((await ask(good)).status, 401);
   assert.equal(sent, null);
 });

@@ -9,8 +9,9 @@
 // Surgery, pain and check-up results are not part of this: the app keeps them on the phone.
 // When accounts are set up (SUPABASE_URL and SUPABASE_ANON_KEY in Vercel), only logged-in people can use it,
 // so strangers can't use up the free quota. Send the login as "Authorization: Bearer <token>".
-// Errors: { error: 'rate_limit' | 'daily_limit' | 'not_logged_in' | 'not_set_up' | 'bad_request' | 'busy' | 'failed' } with a status code.
+// Errors: { error: 'rate_limit' | 'daily_limit' | 'not_logged_in' | 'accounts_down' | 'accounts_problem' | 'not_set_up' | 'bad_request' | 'busy' | 'failed' } with a status code.
 import '../plan.js';
+import { readKeys } from './_supabase.js';
 
 // ---- Change the model here (list: https://developers.cloudflare.com/workers-ai/models/) ----
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
@@ -49,18 +50,18 @@ function tooMany(ip) {
   return list.length > 30;
 }
 
-/** Is this a logged-in EasyFit user? Without accounts set up, everyone is let in (the limit above still applies). */
-async function loggedIn(request) {
-  const url = process.env.SUPABASE_URL;
-  const anon = process.env.SUPABASE_ANON_KEY;
-  if (!url || !anon) return true;
+/** '' for a logged-in EasyFit user, or the reason for no. Without accounts set up, everyone is let in (the limit above still applies). */
+async function noEntry(request) {
+  const keys = readKeys();
+  if (keys.problem) return ['accounts_problem', 503]; // half set up: stay closed, don't let strangers in
+  if (!keys.url) return '';
   const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-  if (!token) return false;
+  if (!token) return ['not_logged_in', 401];
   try {
-    const r = await fetch(`${url.replace(/\/$/, '')}/auth/v1/user`, { headers: { apikey: anon, authorization: `Bearer ${token}` } });
-    return r.ok;
+    const r = await fetch(`${keys.url}/auth/v1/user`, { headers: { apikey: keys.anon, authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(8000) });
+    return r.ok ? '' : r.status >= 500 || r.status === 429 ? ['accounts_down', 503] : ['not_logged_in', 401];
   } catch {
-    return false;
+    return ['accounts_down', 503];
   }
 }
 
@@ -82,7 +83,8 @@ export async function POST(request) {
   const ip = (request.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
   if (tooMany(ip)) return fail('rate_limit', 429);
 
-  if (!(await loggedIn(request))) return fail('not_logged_in', 401);
+  const no = await noEntry(request);
+  if (no) return fail(...no);
 
   let body;
   try {
