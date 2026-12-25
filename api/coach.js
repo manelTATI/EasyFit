@@ -108,6 +108,7 @@ export async function POST(request) {
   const machines = NAMES.filter((n) => asked.includes(n));
   if (!machines.length) return fail('bad_request', 400); // no safe list, no advice
   const about = [
+    /^at (home|the gym)/.test(clip(c.where, 60)) && `They train ${clip(c.where, 60)}.`,
     clip(c.goal, 60) && `Their goal: ${clip(c.goal, 60)}.`,
     clip(c.muscles, 200) && `Muscles they want to train: ${clip(c.muscles, 200)}.`,
     clip(c.plan, 900) && `Today's plan: ${clip(c.plan, 900)}.`,

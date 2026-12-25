@@ -44,11 +44,23 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:#2456E6}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 h1,h2,p{margin:0}
 :focus-visible{outline:3px solid #FFC21A;outline-offset:2px}
-@media (prefers-reduced-motion: reduce){.enter,.pose,.line,.bar{animation:none}.tap,.ring,.skin{transition:none}}
+/* Screens: the new one and the old one move together. Only transform and opacity change. */
+.inR{animation:inR .32s cubic-bezier(.22,1,.36,1);z-index:2}.outL{animation:outL .32s cubic-bezier(.22,1,.36,1) both}
+.inL{animation:inL .32s cubic-bezier(.22,1,.36,1)}.outR{animation:outR .32s cubic-bezier(.22,1,.36,1) both;z-index:2}
+.inF{animation:fade .22s ease-out;z-index:2}.outF{animation:none}
+@keyframes inR{from{transform:translateX(100%)}}@keyframes outL{to{transform:translateX(-30%)}}
+@keyframes inL{from{transform:translateX(-30%)}}@keyframes outR{to{transform:translateX(100%)}}
+@keyframes fade{from{opacity:0}}
+#shade{position:absolute;inset:0;z-index:20;background:rgba(8,20,70,.42);transition:opacity .28s}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:21;max-height:86%;display:flex;flex-direction:column;border-radius:36px 36px 0 0;background:#F3F6FD;box-shadow:0 -18px 50px rgba(8,24,100,.3);transition:transform .32s cubic-bezier(.22,1.2,.36,1)}
+#sheet::after{content:'';position:absolute;left:0;right:0;top:99%;height:60px;background:#F3F6FD}
+#shade.off{opacity:0}#sheet.off{transform:translateY(105%)}
+#toast{position:absolute;left:14px;right:14px;bottom:100px;z-index:22;display:flex;justify-content:center;pointer-events:none}
+@media (prefers-reduced-motion: reduce){.enter,.pose,.line,.bar{animation:none}.tap,.ring,.skin{transition:none}.inR,.inL,.inF{animation:fade .15s linear;z-index:2}.outL,.outR{animation:none;z-index:auto}#sheet,#shade{transition:opacity .15s}#sheet.off{transform:none;opacity:0}}
 </style>
 </head>
 <body>
-<div id="safe"></div><div id="stage"><main id="phone" aria-live="polite"></main></div>
+<div id="safe"></div><div id="stage"><main id="phone"><div id="view" aria-live="polite"></div><div id="panel"></div><div id="toast" role="status"></div></main></div>
 <script src="plan.js"></script>
 <script src="accounts.js"></script>
 <script>
@@ -62,7 +74,7 @@ h1,h2,p{margin:0}
   var RED = 'background:#D92316;color:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;border:0;border-radius:999px;';
 
   // What is on the screen now. A new person on this phone gets a new one, so nothing from the last person stays.
-  function freshS() { return { mode: 'muscle', filter: 'All', q: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, chat: [], typing: false, pw: { cur: '', next: '', busy: false, msg: '' } }; }
+  function freshS() { return { mode: 'muscle', filter: 'All', q: '', act: '', mins: 10, str: [], msg: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, chat: [], typing: false, pw: { cur: '', next: '', busy: false, msg: '' } }; }
   var S = freshS();
   var PICKS = ['Chest', 'Lats', 'Biceps', 'Abs'];
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -72,7 +84,7 @@ h1,h2,p{margin:0}
     var tabs = [
       ['today', 'Today', 'M5 5.5h14a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6.5a1 1 0 0 1 1-1zM4 10h16M8.5 3.5v4M15.5 3.5v4'],
       ['body', 'Body', 'M12 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM4.5 9l7.5 1 7.5-1M12 10v5M8.5 21l3.5-6 3.5 6'],
-      ['machines', 'Machines', 'M6.5 7.5v9M17.5 7.5v9M3.5 10v4M20.5 10v4M6.5 12h11'],
+      ['machines', 'Exercises', 'M6.5 7.5v9M17.5 7.5v9M3.5 10v4M20.5 10v4M6.5 12h11'],
       ['progress', 'Progress', 'M6 19V12M11 19V6M16 19v-9M3.5 19.5h17']
     ];
     var h = '<nav aria-label="Main" style="position:absolute;left:14px;bottom:22px;width:362px;height:66px;display:flex;gap:10px;z-index:5">' +
@@ -123,7 +135,7 @@ h1,h2,p{margin:0}
 
   screens.body = function () {
     var skin = S.mode === 'skin';
-    var picked = H.picks, count = P.EX.filter(isPick).filter(function (e) { return !why(e.id); }).length;
+    var picked = H.picks, count = P.EX.filter(isPick).filter(function (e) { return P.fits(e.id, place()) && !why(e.id); }).length;
     var stat = function (x, y, v, l, right) {
       return '<button type="button" data-act="editBody" aria-label="' + l + ': ' + v + '. Change" class="tap" style="position:absolute;' + (right ? 'right' : 'left') + ':16px;top:' + y + 'px;height:68px;padding:0 17px;border-radius:24px;text-align:left;color:#FFFFFF;' + GD + 'box-shadow:0 10px 28px rgba(8,24,100,.22)">' +
         '<span style="display:block;font-size:20px;line-height:26px;font-weight:700">' + v + '</span><span style="display:block;font-size:14px;line-height:19px;color:rgba(255,255,255,.9)">' + l + '</span></button>';
@@ -154,7 +166,8 @@ h1,h2,p{margin:0}
   function redLink(href, label) { return '<a href="' + href + '" class="tap" style="position:relative;height:56px;font-size:18px;' + RED + 'box-shadow:0 8px 20px rgba(120,10,0,.3)">' + label + '</a>'; }
   function redBtn(act, label, arg) { return '<button type="button" data-act="' + act + '"' + (arg ? ' data-arg="' + arg + '"' : '') + ' class="tap" style="position:relative;width:100%;height:56px;flex:none;font-size:18px;' + RED + 'box-shadow:0 8px 20px rgba(120,10,0,.3)">' + label + '</button>'; }
   function whiteBtn(act, label, arg) { return '<button type="button" data-act="' + act + '"' + (arg ? ' data-arg="' + arg + '"' : '') + ' class="tap" style="width:100%;min-height:52px;flex:none;padding:8px 20px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#0F1220;background:#FFFFFF">' + label + '</button>'; }
-  function setsText(i) { return i.mins ? i.mins + ' min, easy pace' : i.sets + (i.sets === 1 ? ' set of ' : ' sets of ') + i.reps + (i.kg ? ', ' + num(i.kg) + ' kg' : ''); }
+  function setsText(i) { return i.mins ? i.mins + ' min, easy pace' : i.sides ? i.secs + ' s' + (i.sides === 2 ? ' on each side' : '') + (i.sets > 1 ? ', ' + i.sets + ' times' : '') : i.sets + (i.sets === 1 ? ' set of ' : ' sets of ') + i.reps + (i.kg ? ', ' + kgText(i.id, i.kg) : ''); }
+  function kgText(id, kg) { return (P.BY[id].two ? '2 × ' : '') + num(kg) + ' kg'; }
 
   screens.today = function () {
     var c = chk(), st = todayState(), t = session(), hero, list = '', p = null;
@@ -169,7 +182,7 @@ h1,h2,p{margin:0}
       p = todayPlan();
       if (p.few || !p.items.length) hero = heroCard('Not enough safe exercises', para('With your limits, EasyFit can’t make a good workout. Ask your physio for exercises you can do.', true), redLink('#result', 'See my limits'), '', '#FFE8A3');
       else {
-        var lower = /^Lower/.test(p.name), leg = p.items.filter(function (i) { return P.BY[i.id].group === 'Legs'; })[0];
+        var home = /^Home/.test(p.name), lower = /^Lower/.test(p.name) || home, leg = p.items.filter(function (i) { var e = P.BY[i.id]; return home ? P.strength(e) : e.group === 'Legs'; })[0];
         var img = lower ? (leg ? '<img src="' + pic(leg.id) + '" alt="" style="position:absolute;right:14px;top:100px;width:170px;height:170px;border-radius:34px;object-fit:cover">' : '') : '<img src="' + IMG + 'body-front-chest.webp" alt="" style="position:absolute;left:152px;top:42px;width:237px;height:620px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">';
         var running = WK && WK.date === iso();
         hero = heroCard(p.name, para(p.items.length + ' exercises<br>about ' + p.mins + ' min') + (c.status === 'adapted' ? para('<a href="#result">Adapted to your check-up</a>') : ''),
@@ -182,11 +195,110 @@ h1,h2,p{margin:0}
         }).join('') + '</div>';
       }
     }
-    list = weekStrip() + list;
+    list = (st === 'plan' ? '<div style="margin:14px 14px 0">' + placeSwitch() + '</div>' + otherCards() : '') + weekStrip() + list;
     return '<div class="scr" style="background:' + LIGHT + '"><div class="noscroll" style="position:absolute;inset:0;overflow-y:auto;padding-bottom:110px"><div style="position:relative;height:136px">' +
       '<div style="position:absolute;left:20px;top:60px"><p style="font-size:16px;line-height:21px;font-weight:500;color:#3B4258">' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + '</p><h1 style="margin-top:2px;max-width:185px;font-size:' + (H.name && H.name.length > 7 ? 26 : 34) + 'px;line-height:39px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (H.name ? 'Hi, ' + esc(H.name) : 'Today') + '</h1></div>' + nextPill() + '</div>' +
       hero + list + '</div>' + tabBar('today') + '</div>';
   };
+
+  /** At the gym or at home. At home, only what they can do with the things they have. */
+  function placeSwitch() {
+    var home = place().at === 'home', g = MY.gear || [];
+    var seg = function (v, label, on) { return '<button type="button" data-act="place" data-arg="' + v + '" aria-pressed="' + on + '" class="tap" style="flex:1;height:46px;border:0;border-radius:999px;font-size:16px;font-weight:600;color:#0F1220;background:' + (on ? '#FFFFFF' : 'transparent') + ';box-shadow:' + (on ? '0 4px 12px rgba(18,48,166,.14)' : 'none') + '">' + label + '</button>'; };
+    return '<div role="group" aria-label="Where you train" style="height:56px;padding:5px;border-radius:999px;display:flex;' + GL + 'background:rgba(255,255,255,.5)">' + seg('gym', 'At the gym', !home) + seg('home', 'At home', home) + '</div>' +
+      (home ? '<button type="button" data-act="gear" class="tap" style="width:100%;min-height:44px;margin-top:4px;border:0;background:none;font-size:15px;line-height:20px;font-weight:600;color:#2456E6">You have: ' + (g.length ? g.map(function (x) { return x === 'band' ? 'a band' : 'dumbbells'; }).join(' and ') : 'no equipment') + '. Change</button>' : '');
+  }
+  function otherCards() {
+    var b = function (act, arg, label, sub, d) { return '<button type="button" data-act="' + act + '" data-arg="' + arg + '" class="tap" style="min-width:0;padding:14px 16px;border:0;border-radius:28px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);display:flex;flex-direction:column;gap:8px;text-align:left">' + icon(d, '#2456E6', 24, 2) + '<span><b style="display:block;font-size:17px;line-height:22px">' + label + '</b><span style="display:block;font-size:14px;line-height:18px;color:#3B4258">' + sub + '</span></span></button>'; };
+    return '<h2 style="margin:22px 20px 0;font-size:21px;line-height:25px;font-weight:700">Or choose something else</h2><div style="margin:12px 14px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' +
+      b('go', '#cardio', 'Cardio', '10 to ' + P.cardioMins(H, chk()).slice(-1)[0] + ' minutes', 'M3 12h4l3-7 4 14 3-7h4') + b('go', '#stretch', 'Stretching', '6 or 10 minutes', 'M12 5a1.6 1.6 0 1 0 0-3.200 1.600 1.600 0 0 0 0 3.200zM4 7l8 2 8-2M12 9v6M7 21l5-6 5 6') + '</div>';
+  }
+
+  /** Why nothing can start today, or ''. Every way to start something asks this first. */
+  function closed() {
+    return { todo: 'First do your check-up, so EasyFit knows what is safe for you.', stop: 'No workout for now. Your check-up says why.', physio: 'Two of your last workouts were too much. See a physio first.', next: 'First tell EasyFit how you feel since your last workout.',
+      rest: 'Your body rests today.', pain: 'First tell EasyFit how your pain is today.', done: 'You are done for today. Rest is part of training.' }[todayState()] || '';
+  }
+  function pageHead(back, title, text) { return roundBtn(back, 'Back', icon('M14.5 5.5 8 12l6.5 6.5', '#0F1220', 22, 2.2), 16) + '<div style="padding:120px 14px 40px;display:flex;flex-direction:column;gap:16px"><div style="padding:0 6px"><h1 style="font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">' + title + '</h1>' + (text ? '<p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">' + text + '</p>' : '') + '</div>'; }
+  function page(html) { return '<div class="scr noscroll" style="overflow-y:auto;background:' + LIGHT + '">' + html + '</div></div>'; }
+  function closedCard() { return '<section style="flex:none;padding:20px;border-radius:34px;background:#FFE8A3"><p style="font-size:17px;line-height:24px;font-weight:600">' + closed() + '</p></section>' + redLink('#today', 'Open Today'); }
+  /** One exercise in a list, with a round button at the end. Blocked ones are grey, say why, and cannot be tapped. */
+  function exRow(id, on, act, more) {
+    var e = P.BY[id], no = why(id);
+    return '<button type="button" data-act="' + act + '" data-arg="' + id + '" aria-pressed="' + !!on + '"' + (no ? ' disabled' : '') + ' class="tap" style="width:100%;min-height:68px;padding:8px 14px 8px 8px;border:2px solid ' + (on ? '#2456E6' : 'transparent') + ';border-radius:26px;background:' + (no ? 'rgba(255,255,255,.55)' : '#FFFFFF') + ';display:flex;align-items:center;gap:12px;text-align:left"><img src="' + pic(id) + '" alt="" loading="lazy" style="width:52px;height:52px;flex:none;border-radius:16px;object-fit:cover' + (no ? ';filter:grayscale(1);opacity:.55' : '') + '"><span style="flex:1;min-width:0"><b style="display:block;font-size:17px;line-height:22px">' + e.name + '</b><span style="display:block;font-size:14px;line-height:19px;color:#3B4258">' + esc(no || more || e.muscle) + '</span></span>' +
+      (no ? '' : '<span style="width:28px;height:28px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (on ? '#2456E6' : '#EEF2FD') + '">' + icon(on ? 'M5 12.5l4.5 4.5L19 7.5' : 'M12 5v14M5 12h14', on ? '#FFFFFF' : '#2456E6', 17, 2.6) + '</span>') + '</button>';
+  }
+  function okFirst(list) { return list.map(function (e, i) { return [why(e.id) ? 1 : 0, i, e.id]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).map(function (x) { return x[2]; }); }
+
+  screens.cardio = function () {
+    var ids = okFirst(P.EX.filter(function (e) { return e.kind === 'cardio' && P.fits(e.id, place()); })), mins = P.cardioMins(H, chk());
+    if (mins.indexOf(S.mins) < 0) S.mins = mins[0];
+    if (S.act && (why(S.act) || !P.fits(S.act, place()))) S.act = '';
+    var h = pageHead('#today', 'Cardio', 'Pick one activity and a time.');
+    if (closed()) return page(h + closedCard());
+    return page(h + placeSwitch() + '<div style="display:flex;flex-direction:column;gap:8px">' + ids.map(function (id) { return exRow(id, S.act === id, 'pickAct'); }).join('') + '</div>' +
+      ckCard('How long?', mins.length < 4 ? '20 minutes at most for you now.' : '', '<div style="display:flex;gap:8px">' + mins.map(function (m) { return chip('mins', m, m + ' min', S.mins === m, 'flex:1;padding:8px 4px'); }).join('') + '</div>') +
+      (S.msg ? note(S.msg) : '') + redBtn('startCardio', 'Start'));
+  };
+  screens.stretch = function () {
+    var h = pageHead('#today', 'Stretching', 'You should feel a light pull, never pain. Do not bounce.'), n = S.str.length;
+    if (closed()) return page(h + closedCard());
+    return page(h + Object.keys(P.STRETCH).map(function (k) {
+      var p = P.stretch(k, H, chk(), ST), off = !p.items.length;
+      return '<button type="button" data-act="startStretch" data-arg="' + k + '"' + (off ? ' disabled' : '') + ' class="tap" style="width:100%;padding:16px 18px;border:0;border-radius:30px;background:' + BLUE + ';color:#FFFFFF;display:flex;align-items:center;gap:14px;text-align:left' + (off ? ';opacity:.5' : '') + '"><span style="flex:1"><b style="display:block;font-size:20px;line-height:26px">' + k.replace(' stretch', '') + '</b><span style="font-size:15px;line-height:20px">' + (off ? 'Nothing here is safe for you now' : 'About ' + p.mins + ' min, ' + p.items.length + ' stretches' + (p.left ? '. ' + p.left + ' left out for you' : '')) + '</span></span><svg width="22" height="22" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg></button>';
+    }).join('') + '<h2 style="margin:8px 6px 0;font-size:21px;line-height:25px;font-weight:700">Or pick your own</h2><div style="display:flex;flex-direction:column;gap:8px">' +
+      okFirst(P.EX.filter(function (e) { return e.kind === 'stretch'; })).map(function (id) { return exRow(id, S.str.indexOf(id) >= 0, 'pickStr'); }).join('') + '</div>' +
+      (S.msg ? note(S.msg) : '') + (n ? '<div style="position:sticky;bottom:22px">' + redBtn('startStretch', 'Start ' + n + (n === 1 ? ' stretch' : ' stretches') + ', ' + Math.max(1, P.stretch(S.str, H, chk(), ST).mins) + ' min', 'own') + '</div>' : ''));
+  };
+
+  /** Cardio and stretching: one big timer. */
+  function playText(w) {
+    var t = w.tm, it = w.items[w.i];
+    if (t.k === 'pause') return 'Paused. Take your time.';
+    if (w.kind === 'cardio') { var left = t.end - Date.now(); return left > t.len - 60000 ? 'Start slowly for the first minute.' : left < 60000 ? 'Last minute: slow down now.' : 'Stay at a pace where you can still talk.'; }
+    if (t.k === 'ready') return w.side ? 'Now change side.' : 'Get ready.';
+    return (it.sides === 2 ? (w.side ? 'Right side. ' : 'Left side. ') : '') + 'A light pull, never pain. Do not bounce.';
+  }
+  function player(w) {
+    var it = w.items[w.i], e = P.BY[it.id], t = w.tm, st = w.kind === 'stretch', nx = w.items[w.i + 1], stopped = t.k === 'pause';
+    var btn = function (act, label, txt, big) { return '<button type="button" data-act="' + act + '" aria-label="' + label + '" class="tap" style="flex:' + (big ? 2 : 1) + ';height:60px;font-size:18px;' + (big ? RED : 'border:0;border-radius:999px;font-weight:700;color:#0F1220;background:rgba(255,255,255,.75)') + '">' + txt + '</button>'; };
+    return '<div style="flex:none"><h1 style="padding:0 6px;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.02em;text-align:center">' + e.name + '</h1><p id="phase" style="margin:4px 6px 0;min-height:44px;font-size:17px;line-height:22px;text-align:center;color:#1B2033">' + playText(w) + '</p>' +
+      '<div style="margin-top:10px;padding:16px;border-radius:42px;background:#FFC21A;box-shadow:0 14px 34px rgba(160,110,0,.28)"><div style="display:flex;align-items:center;justify-content:center;gap:18px"><svg width="104" height="104" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="40" fill="none" stroke="#FFF0C2" stroke-width="9"></circle><circle id="ring" class="ring" cx="46" cy="46" r="40" fill="none" stroke="#0F1220" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="' + ringOffset() + '" transform="rotate(-90 46 46)"></circle></svg>' +
+      '<div><div id="clock" role="timer" aria-live="off" style="font-size:56px;line-height:60px;font-weight:800;letter-spacing:-.02em">' + clock() + '</div><div style="font-size:15px;line-height:20px;font-weight:700">' + (st ? (w.i + 1) + ' of ' + w.items.length + (nx ? ', next: ' + P.BY[nx.id].name.toLowerCase() : ', the last one') : it.mins + ' minutes') + '</div></div></div>' +
+      '<div style="margin-top:14px;display:flex;gap:8px">' + (st ? btn('playBack', 'Go back', 'Back') : btn('playEnd', 'Finish now', 'Finish')) + btn('playPause', stopped ? 'Go on' : 'Pause', stopped ? 'Go on' : 'Pause', true) + (st ? btn('playNext', 'Next stretch', 'Skip') : '') + '</div></div></div>';
+  }
+  function setLen(it) { return it.mins ? it.mins * 60000 : it.secs ? it.secs * (it.sides || 1) * 1000 : 0; }
+  function startTimer(k, ms) { var n = Date.now(); WK.tm = { k: k, at: n, end: n + ms, len: ms }; }
+  function pausePlay() { var t = WK.tm; if (t && t.k !== 'pause') WK.tm = { k: 'pause', was: t.k, left: Math.max(0, t.end - Date.now()), len: t.len }; }
+  /** The next side, the next time, or the next stretch. done: this one is finished. True when the session is over. */
+  function playOn(done) {
+    var it = WK.items[WK.i];
+    if (done && it.sides === 2 && !WK.side) WK.side = 1;
+    else {
+      if (done) it.sd[it.sd.indexOf(false)] = true;
+      WK.side = 0;
+      if (!done || it.sd.indexOf(false) < 0) { if (WK.i >= WK.items.length - 1) return true; WK.i++; }
+    }
+    startTimer('ready', 5000);
+    return false;
+  }
+  function tickPlay() {
+    var t = WK.tm, n = Date.now(), it = WK.items[WK.i];
+    if (!t || t.k === 'pause' || WK.hurt) return;
+    if (n >= t.end) {
+      var late = n - t.end > 15000;
+      if (WK.kind === 'cardio') { it.sd[0] = true; if (!late) beep(); endWorkout(t.end); return; }
+      if (t.k === 'ready') startTimer('run', it.secs * 1000);
+      else { if (!late) beep(true); if (playOn(true)) { endWorkout(t.end); return; } }
+      if (late) pausePlay(); // the phone was locked: wait for the person
+      saveWK(); if (current === 'workout') render(false);
+      return;
+    }
+    if (current !== 'workout') return;
+    setText('clock', clock()); setText('phase', playText(WK));
+    document.getElementById('ring').setAttribute('stroke-dashoffset', ringOffset());
+  }
+  function setText(id, t) { var el = document.getElementById(id); if (el && el.textContent !== t) el.textContent = t; }
 
   /** Monday to Sunday: trained, planned, or free. */
   function weekStrip() {
@@ -199,11 +311,11 @@ h1,h2,p{margin:0}
     }).join('');
     return '<section style="margin:16px 14px 0;padding:16px 18px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06)"><div style="display:flex;justify-content:space-between;align-items:baseline"><h2 style="font-size:17px;line-height:22px;font-weight:700">This week</h2><span style="font-size:15px;color:#3B4258">' + done + (done === 1 ? ' workout' : ' workouts') + '</span></div><ul style="list-style:none;margin:12px 0 0;padding:0;display:flex;justify-content:space-between">' + h + '</ul></section>';
   }
-  function pic(id, end) { return IMG + 'ex/' + id + (end && !P.BY[id].mins ? '-finish' : '-start') + '.webp'; }
+  function pic(id, end) { return IMG + 'ex/' + id + (end && !P.BY[id].one ? '-finish' : '-start') + '.webp'; }
   function isPick(e) { return e.picks.some(function (p) { return H.picks.indexOf(p) >= 0; }); }
   function machineGrid() {
     var q = S.q.trim().toLowerCase();
-    var items = P.EX.filter(function (m) { return (S.filter === 'All' || (S.filter === 'Saved' ? S.saved[m.id] : S.filter === 'My picks' ? isPick(m) : m.group === S.filter)) && (!q || (m.name + ' ' + m.muscle + ' ' + m.group).toLowerCase().indexOf(q) >= 0); });
+    var items = P.EX.filter(function (m) { return P.fits(m.id, place()) && (S.filter === 'All' || (S.filter === 'Saved' ? S.saved[m.id] : S.filter === 'My picks' ? isPick(m) : m.group === S.filter)) && (!q || (m.name + ' ' + m.muscle + ' ' + m.group).toLowerCase().indexOf(q) >= 0); });
     if (!items.length) return '<p style="grid-column:1/-1;font-size:16px;color:#3B4258;padding:0 6px">Nothing matches. Try another muscle.</p>';
     return items.map(function (m) { return [why(m.id) ? 1 : 0, m]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (x) {
       var m = x[1], no = x[0];
@@ -213,22 +325,22 @@ h1,h2,p{margin:0}
     }).join('');
   }
   screens.machines = function () {
-    var chips = ['All'].concat(H.picks.length ? ['My picks'] : [], P.EX.some(function (e) { return S.saved[e.id]; }) || S.filter === 'Saved' ? ['Saved'] : [], ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio']).map(function (f) {
+    var chips = ['All'].concat(H.picks.length ? ['My picks'] : [], P.EX.some(function (e) { return S.saved[e.id]; }) || S.filter === 'Saved' ? ['Saved'] : [], ['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio', 'Stretching']).map(function (f) {
       var on = S.filter === f;
       return '<button type="button" data-act="filter" data-arg="' + f + '" aria-pressed="' + on + '" class="tap" style="height:44px;flex:none;padding:0 17px;border-radius:999px;font-size:16px;font-weight:600;background:' + (on ? '#2456E6' : '#FFFFFF') + ';color:' + (on ? '#FFFFFF' : '#0F1220') + ';border:1px solid ' + (on ? '#2456E6' : '#FFFFFF') + ';box-shadow:0 6px 16px rgba(18,48,166,.08)">' + f + '</button>';
     }).join('');
     return '<div class="scr" style="background:' + LIGHT + '"><div class="noscroll" style="position:absolute;inset:0;overflow-y:auto">' +
-      '<h1 style="margin:60px 0 0 20px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Machines</h1>' +
+      '<h1 style="margin:60px 0 0 20px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Exercises</h1>' + '<div style="margin:14px 14px 0">' + placeSwitch() + '</div>' +
       '<label style="position:relative;margin:16px 14px 0;height:52px;padding:0 19px;border-radius:999px;display:flex;align-items:center;gap:10px;' + GL + '">' +
       '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1B2033" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 20 20"></path></svg>' +
-      '<span class="sr">Search machines</span><input id="search" type="search" value="' + esc(S.q) + '" placeholder="Machine or muscle" style="flex:1;min-width:0;height:44px;border:0;outline:none;background:transparent;font:inherit;font-size:17px;color:#0F1220"></label>' +
+      '<span class="sr">Search exercises</span><input id="search" type="search" value="' + esc(S.q) + '" placeholder="Exercise or muscle" style="flex:1;min-width:0;height:44px;border:0;outline:none;background:transparent;font:inherit;font-size:17px;color:#0F1220"></label>' +
       '<div role="group" aria-label="Filter by muscle" class="noscroll" style="margin-top:16px;display:flex;gap:8px;overflow-x:auto;padding:0 14px">' + chips + '</div>' +
       '<div id="grid" style="margin:16px 14px 0;padding-bottom:110px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">' + machineGrid() + '</div>' +
       '</div>' + tabBar('machines') + '</div>';
   };
 
   screens.tutorial = function () {
-    var e = P.BY[S.ex], fin = S.pose === 'finish', no = why(e.id), one = !!e.mins, sv = !!S.saved[e.id];
+    var e = P.BY[S.ex], fin = S.pose === 'finish', no = why(e.id), one = !!e.one, sv = !!S.saved[e.id];
     var card = function (title, steps) {
       return '<section style="flex:none;padding:22px 20px 24px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06)"><h2 style="font-size:21px;line-height:25px;font-weight:700">' + title + '</h2><ol style="list-style:none;margin:18px 0 0;padding:0;display:flex;flex-direction:column;gap:16px">' + steps.map(function (t, n) {
         return '<li style="display:flex;gap:14px"><span style="width:34px;height:34px;flex:none;border-radius:50%;background:#E3EBFD;color:#2456E6;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center">' + (n + 1) + '</span><span style="margin-top:5px;font-size:17px;line-height:23px;font-weight:500">' + t + '</span></li>';
@@ -244,7 +356,7 @@ h1,h2,p{margin:0}
       : inWk ? redLink('#workout', 'Back to my workout')
       : !plan || !plan.items.length ? '' : inPlan ? '<p style="flex:none;height:56px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:#E3EBFD;font-size:17px;font-weight:700;color:#2456E6">In your workout</p>' : redBtn('addToday', 'Add to today', e.id);
     return '<div class="scr noscroll" style="overflow-y:auto;background:#F3F6FD"><div style="position:relative;padding-top:466px;background:linear-gradient(180deg,#D8F0FC 0%,#DDF0FC 420px,#F3F6FD 480px)">' +
-      '<img src="' + pic(e.id, fin) + '" alt="' + e.name + (one ? '' : fin ? ', finish position' : ', start position') + '" class="pose exi" style="position:absolute;left:0;top:34px;width:390px;height:390px">' +
+      '<img src="' + pic(e.id, fin) + '" alt="' + e.name + (one ? '' : fin ? ', finish position' : ', start position') + '" data-key="' + e.id + fin + '" class="pose exi" style="position:absolute;left:0;top:34px;width:390px;height:390px">' +
       roundBtn(inWk ? '#workout' : '#machines', 'Back', icon('M14.5 5.5 8 12l6.5 6.5', '#0F1220', 22, 2.2), 16) +
       '<button type="button" data-act="save" aria-pressed="' + sv + '" aria-label="Save exercise" class="tap" style="position:absolute;left:326px;top:56px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;' + GL + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="' + (sv ? '#0F1220' : 'none') + '" stroke="#0F1220" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"></path></svg></button>' +
       (one ? '' : '<div role="group" aria-label="Position" style="position:absolute;left:60px;top:392px;width:270px;height:56px;padding:5px;border-radius:999px;display:flex;z-index:2;' + GL + 'background:rgba(255,255,255,.55)">' + seg('start', 'Start', !fin) + seg('finish', 'Finish', fin) + '</div>') +
@@ -263,8 +375,8 @@ h1,h2,p{margin:0}
   // One timer at a time, kept as clock times in WK.tm, so it stays right when the phone was locked:
   // a set being done ({ k: 'set', at }), minutes to do ({ k: 'set', at, end }) or a rest ({ k: 'rest', at, end }).
   function mmss(ms) { var t = Math.max(0, Math.round(ms / 1000)), m = Math.floor(t / 60), s = t % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
-  function clock() { var t = WK.tm, n = Date.now(); return mmss(t.end ? Math.ceil((t.end - n) / 1000) * 1000 : Math.floor((n - t.at) / 1000) * 1000); }
-  function ringOffset() { var t = WK && WK.tm, n = Date.now(); return (251.3 * (1 - (!t ? 1 : t.end ? Math.max(0, (t.end - n) / (t.end - t.at)) : ((n - t.at) / 60000) % 1))).toFixed(1); }
+  function clock() { var t = WK.tm, n = Date.now(); if (t.k === 'pause') return mmss(Math.ceil(t.left / 1000) * 1000); return mmss(t.end ? Math.ceil((t.end - n) / 1000) * 1000 : Math.floor((n - t.at) / 1000) * 1000); }
+  function ringOffset() { var t = WK && WK.tm, n = Date.now(); return (251.3 * (1 - (!t ? 1 : t.k === 'pause' ? t.left / t.len : t.end ? Math.max(0, (t.end - n) / (t.end - t.at)) : ((n - t.at) / 60000) % 1))).toFixed(1); }
   function times(it) { var n = Date.now(); return 'This exercise ' + mmss(it.t0 ? (it.t1 || n) - it.t0 : 0) + ' · Workout ' + mmss(WK.t0 ? n - WK.t0 : 0); }
   /** One line under the name: what comes next, or my settings and what I did last time. */
   function hint(it, all) {
@@ -283,9 +395,10 @@ h1,h2,p{margin:0}
   var AC = null;
   /** Phones only allow sound after a tap, so this runs on the workout buttons. */
   function wakeSound() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) {} }
-  function beep() {
-    try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  function beep(soft) {
+    try { if (navigator.vibrate) navigator.vibrate(soft ? 120 : [200, 100, 200]); } catch (e) {}
     if (!AC || AC.state !== 'running') return;
+    if (soft) { var so = AC.createOscillator(), sg = AC.createGain(), st = AC.currentTime; so.frequency.value = 660; sg.gain.setValueAtTime(.12, st); sg.gain.exponentialRampToValueAtTime(.001, st + .5); so.connect(sg); sg.connect(AC.destination); so.start(st); so.stop(st + .5); return; }
     [0, .22, .44].forEach(function (d, i) { var o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + d; o.frequency.value = i === 2 ? 1175 : 880; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + .2); });
   }
   var LOCK = null;
@@ -299,6 +412,7 @@ h1,h2,p{margin:0}
   function tick() {
     var el = document.getElementById('soon'); if (el) el.textContent = soon();
     if (!WK || WK.finish || WK.date !== iso()) return;
+    if (WK.kind) return tickPlay();
     var t = WK.tm, n = Date.now(), it = WK.items[WK.i];
     if (t && t.end && n >= t.end) {
       if (t.k === 'set') { setDone(it.sd.indexOf(false)); if (it.t1) it.t1 = t.end; } else WK.tm = null;
@@ -312,7 +426,7 @@ h1,h2,p{margin:0}
     document.getElementById('clock').textContent = clock();
     document.getElementById('ring').setAttribute('stroke-dashoffset', ringOffset());
     // During a set, the picture shows the movement at a slow, safe speed.
-    if (t.k === 'set' && !it.mins && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (t.k === 'set' && !P.BY[it.id].one && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
       var src = pic(it.id, Math.floor((n - t.at) / 2000) % 2 === 1), im = document.getElementById('demo');
       if (im.getAttribute('src') !== src) im.src = src;
     }
@@ -322,19 +436,20 @@ h1,h2,p{margin:0}
     var rows = it.sd.map(function (d, i) {
       var on = i === cur;
       return '<div style="height:56px;padding:0 6px 0 22px;border-radius:999px;display:flex;align-items:center;background:' + (on ? '#FFFFFF' : 'rgba(255,255,255,.6)') + ';border:' + (on ? '2px solid #2456E6' : '1px solid rgba(255,255,255,.95)') + ';box-shadow:0 6px 18px rgba(18,48,166,.06)">' +
-        '<span style="width:36px;font-size:17px;font-weight:600;color:#3B4258">' + (i + 1) + '</span><span style="width:125px;font-size:19px;font-weight:700">' + (it.mins ? it.mins + ' min' : it.kg ? num(it.kg) + ' kg' : e.kind === 'band' ? 'Light band' : 'No weight') + '</span><span style="flex:1;font-size:17px;color:#1B2033">' + it.reps + (it.mins ? '' : ' reps') + '</span>' +
+        '<span style="width:36px;font-size:17px;font-weight:600;color:#3B4258">' + (i + 1) + '</span><span style="width:125px;font-size:19px;font-weight:700">' + (it.mins ? it.mins + ' min' : it.kg ? kgText(it.id, it.kg) : e.kind === 'band' ? 'Light band' : 'No weight') + '</span><span style="flex:1;font-size:17px;color:#1B2033">' + it.reps + (it.mins || it.secs ? '' : ' reps') + '</span>' +
         '<button type="button" data-act="set" data-arg="' + i + '" aria-pressed="' + d + '" aria-label="Set ' + (i + 1) + (d ? ' done' : ' not done') + '" class="tap" style="width:44px;height:44px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (d ? '#2456E6' : '#FFFFFF') + ';border:2px solid ' + (d ? '#2456E6' : (on ? '#2456E6' : '#8A93AE')) + '">' + icon('M5 12.5l4.5 4.5L19 7.5', d ? '#FFFFFF' : 'transparent', 21, 2.6) + '</button></div>';
     }).join('');
     var arrow = function (act, label, d, off) { return '<button type="button" data-act="' + act + '" aria-label="' + label + '"' + (off ? ' disabled' : '') + ' class="tap" style="width:44px;height:46px;border:0;background:none;display:flex;align-items:center;justify-content:center;opacity:' + (off ? .3 : 1) + '">' + icon(d, '#0F1220', 20, 2.3) + '</button>'; };
     var step = function (act, label, t, off) { return '<button type="button" data-act="' + act + '" aria-label="' + label + '"' + (off ? ' disabled' : '') + ' class="tap" style="opacity:' + (off ? .4 : 1) + ';width:44px;height:44px;flex:none;border-radius:50%;font-size:24px;line-height:24px;font-weight:600;color:#0F1220;' + GL + '">' + t + '</button>'; };
     var main;
     if (w.hurt) {
-      var alt = P.swaps(it.id, chk(), ST, w.items.map(function (x) { return x.id; }))[0];
+      var alt = P.swaps(it.id, chk(), ST, w.items.map(function (x) { return x.id; }), undefined, place())[0];
       main = '<section role="alert" style="flex:none;padding:22px 18px 18px;border-radius:38px;background:#FFE8A3;display:flex;flex-direction:column;gap:10px"><h1 style="padding:0 4px;font-size:26px;line-height:31px;font-weight:700;letter-spacing:-.02em">Stop this exercise</h1>' +
         '<p style="padding:0 4px;font-size:16px;line-height:22px">EasyFit leaves out ' + e.name.toLowerCase() + ' for two weeks. If you have chest pain, trouble breathing, or feel faint or numb, stop everything and call 15 or 112 in France.</p>' +
         redBtn('hurtSkip', 'Skip it') + (alt ? whiteBtn('hurtSwap', 'Do ' + P.BY[alt].name.toLowerCase() + ' instead', alt) : '') + whiteBtn('hurtEnd', 'End my workout') + '<button type="button" data-act="hurtNo" class="tap" style="min-height:44px;border:0;background:none;font-size:16px;font-weight:600;text-decoration:underline">I tapped this by mistake</button></section>';
-    } else {
-      main = '<div style="flex:none"><div style="min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 0 6px"><h1 style="flex:1;min-width:0;font-size:25px;line-height:30px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1>' + (it.kg ? step('kgDown', 'Less weight', '−', it.kg <= 2.5) + step('kgUp', 'More weight', '+', it.kg + 2.5 > topKg(it)) : '') + '</div><p id="times" class="tn" style="padding-left:6px;font-size:15px;line-height:20px;font-weight:500;color:#3B4258">' + times(it) + '</p>' + (hint(it, all) ? '<p id="hint" style="padding-left:6px;font-size:15px;line-height:21px;font-weight:700;color:#2456E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(hint(it, all)) + '</p>' : '') +
+    } else if (w.kind) main = player(w);
+    else {
+      main = '<div style="flex:none"><div style="min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 0 6px"><h1 style="flex:1;min-width:0;font-size:25px;line-height:30px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1>' + (it.kg ? step('kgDown', 'Less weight', '−', it.kg <= P.stepKg(e)) + step('kgUp', 'More weight', '+', it.kg + P.stepKg(e) > topKg(it)) : '') + '</div><p id="times" class="tn" style="padding-left:6px;font-size:15px;line-height:20px;font-weight:500;color:#3B4258">' + times(it) + '</p>' + (hint(it, all) ? '<p id="hint" style="padding-left:6px;font-size:15px;line-height:21px;font-weight:700;color:#2456E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(hint(it, all)) + '</p>' : '') +
         '<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">' + rows + '</div></div>' +
         '<div role="timer" aria-live="off" aria-label="' + (tm && tm.k === 'rest' ? 'Rest timer' : 'Exercise timer') + '" style="flex:none;margin-top:14px;height:118px;padding:0 14px;border-radius:42px;display:flex;align-items:center;background:#FFC21A;box-shadow:0 14px 34px rgba(160,110,0,.28)">' +
         '<svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="40" fill="none" stroke="#FFF0C2" stroke-width="9"></circle><circle id="ring" class="ring" cx="46" cy="46" r="40" fill="none" stroke="#0F1220" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="' + ringOffset() + '" transform="rotate(-90 46 46)"></circle></svg>' +
@@ -345,9 +460,9 @@ h1,h2,p{margin:0}
             '<button type="button" data-act="skip" class="tap" style="margin-left:8px;width:68px;height:56px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;background:#0F1220">Skip</button>') + '</div>';
     }
     return '<div class="scr" style="background:linear-gradient(180deg,#D8F0FC 0%,#E4EEFD 45%,#C9D8F8 100%)">' +
-      '<div style="position:absolute;inset:0;padding:108px 14px 22px;display:flex;flex-direction:column"><div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><img id="demo" src="' + pic(it.id, S.pose === 'finish') + '" alt="' + e.name + '" class="exi" style="height:100%;max-height:300px;aspect-ratio:1;object-fit:contain"></div>' + main + '</div>' +
+      '<div style="position:absolute;inset:0;padding:108px 14px 22px;display:flex;flex-direction:column"><div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><img id="demo" data-key="' + it.id + '" src="' + pic(it.id, S.pose === 'finish') + '" alt="' + e.name + '" class="exi" style="height:100%;max-height:300px;aspect-ratio:1;object-fit:contain"></div>' + main + '</div>' +
       roundBtn('#today', 'Close workout', icon('M6 6l12 12M18 6 6 18', '#0F1220', 22, 2.3), 16) +
-      '<div style="position:absolute;left:78px;top:56px;width:190px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600;' + GL + '">' + arrow('prevEx', 'Exercise before', 'M14.5 5.5 8 12l6.5 6.5', !w.i) + '<span>' + (w.i + 1) + ' of ' + w.items.length + '</span>' + arrow(last ? 'finishWk' : 'nextEx', last ? 'Finish workout' : 'Next exercise', 'M9.5 5.5 16 12l-6.5 6.5') + '</div>' +
+      (w.kind ? '' : '<div style="position:absolute;left:78px;top:56px;width:190px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600;' + GL + '">' + arrow('prevEx', 'Exercise before', 'M14.5 5.5 8 12l6.5 6.5', !w.i) + '<span>' + (w.i + 1) + ' of ' + w.items.length + '</span>' + arrow(last ? 'finishWk' : 'nextEx', last ? 'Finish workout' : 'Next exercise', 'M9.5 5.5 16 12l-6.5 6.5') + '</div>') +
       '<a href="#tutorial-' + e.id + '" class="tap" style="position:absolute;left:281px;top:56px;width:93px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:#0F1220;text-decoration:none;' + GL + '">How to</a>' +
       (w.hurt ? '' : '<button type="button" data-act="hurt" class="tap" style="position:absolute;left:281px;top:114px;width:93px;height:48px;border-radius:999px;font-size:16px;font-weight:700;color:#B31B10;' + GL + '">It hurts</button>') + '</div>';
   };
@@ -359,7 +474,7 @@ h1,h2,p{margin:0}
     var card = 'padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);';
     return '<div class="scr noscroll" style="overflow-y:auto;background:' + LIGHT + '"><div style="padding:80px 14px 40px;display:flex;flex-direction:column;gap:16px">' +
       '<div style="padding:0 6px"><h1 style="font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Well done</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">' + (WK.t1 && WK.t0 ? 'You trained for ' + Math.max(1, Math.round((WK.t1 - WK.t0) / 60000)) + ' min. ' : '') + 'Two quick answers, so next time fits you better.</p></div>' +
-      '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">How was the weight?</h2><div role="group" aria-label="How was the weight" style="margin-top:14px;display:flex;gap:8px">' +
+      '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">' + (WK.kind ? 'How did it feel?' : 'How was the weight?') + '</h2><div role="group" aria-label="How was it" style="margin-top:14px;display:flex;gap:8px">' +
       [['easy', 'Easy'], ['good', 'Just right'], ['hard', 'Hard']].map(function (f) { return chip('feel', f[0], f[1], WK.feel === f[0], 'flex:1;padding:0 6px'); }).join('') + '</div></section>' +
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Any pain in a joint, your back or an old injury?</h2><p style="margin:4px 0 10px;font-size:15px;line-height:21px;color:#3B4258">Tired muscles don’t count.</p>' + painSlider('wk', WK.pain, 'Strongest pain today') + '</section>' +
       (S.msg ? note(S.msg) : '') + redBtn('saveWk', 'Save my workout') + '</div></div>';
@@ -403,9 +518,10 @@ h1,h2,p{margin:0}
     return {
       goal: { build: 'build muscle', lose: 'lose fat', strong: 'get stronger', fit: 'get fitter' }[H.goal],
       muscles: H.picks.join(', '),
-      machines: P.safe(c, ST.hurt).map(function (id) { return P.BY[id].name; }),
+      machines: P.safe(c, ST.hurt, undefined, place()).map(function (id) { return P.BY[id].name; }),
       plan: p && p.items.length ? p.name + ', about ' + p.mins + ' min: ' + p.items.map(function (i) { return P.BY[i.id].name + ' (' + setsText(Object.assign({}, i, { kg: 0 })) + (i.rest ? ', rest ' + i.rest + ' s' : '') + ')'; }).join('; ') : '',
-      now: it ? P.BY[it.id].name + (cur >= 0 ? ', set ' + (cur + 1) + ' of ' + it.sets : ', all sets done') : '',
+      where: place().at === 'home' ? 'at home' + (MY.gear && MY.gear.length ? ', with ' + MY.gear.join(' and ') : ', without equipment') : 'at the gym',
+      now: it ? P.BY[it.id].name + (w.kind ? '' : cur >= 0 ? ', set ' + (cur + 1) + ' of ' + it.sets : ', all sets done') : '',
       next: n ? DAY_NAMES[n.i] + ' at ' + fmtTime() + ' (' + routineFor(n.i) + ')' : ''
     };
   }
@@ -420,7 +536,7 @@ h1,h2,p{margin:0}
     t.areas.forEach(function (a) {
       var name = P.AREAS[a].toLowerCase();
       if (c.caps[a] == null) { lines.push('Your check-up says nothing about your ' + name + '. Add it, and your workout changes.'); return; }
-      var out = P.EX.filter(function (e) { return (e.load[a] || 0) > c.caps[a]; }).map(function (e) { return e.id; }), ok = P.safe(c, ST.hurt).filter(function (id) { return P.BY[id].load[a]; });
+      var out = P.EX.filter(function (e) { return P.fits(e.id, place()) && (e.load[a] || 0) > c.caps[a]; }).map(function (e) { return e.id; }), ok = P.safe(c, ST.hurt, undefined, place()).filter(function (id) { return P.BY[id].load[a]; });
       lines.push('For your ' + name + ', your plan leaves out: ' + (names(out) || 'nothing') + '.' + (ok.length ? ' You can still do, gently: ' + names(ok.slice(0, 6)) + '.' : ' It has no exercise for this area.'));
     });
     if (!t.areas.length) lines.push('If you have a new pain, a surgery or a new report, add it to your check-up, and your workout changes.');
@@ -434,13 +550,14 @@ h1,h2,p{margin:0}
   function askCoach(text) {
     if (S.typing || !text) return;
     var own = localReply(text);
-    if (own) { S.chat.push({ role: 'user', content: text, local: true }, own); render('chat'); return; }
+    if (own) { var d0 = document.getElementById('draft'); if (d0) d0.value = ''; S.chat.push({ role: 'user', content: text, local: true }, own); render('chat'); return; }
     var history = S.chat.filter(function (m) { return !m.error && !m.local && m.content; }).map(function (m) { return { role: m.role, content: m.raw || m.content }; });
     history.push({ role: 'user', content: text });
     S.chat.push({ role: 'user', content: text });
     var reply = { role: 'assistant', content: '' };
     S.chat.push(reply);
     S.typing = true;
+    var dr = document.getElementById('draft'); if (dr) dr.value = '';
     render('chat');
     var me = S, body = JSON.stringify({ messages: history.slice(-12), context: coachContext() }), left = {};
     /** Stop when somebody else uses the phone now. */
@@ -861,7 +978,7 @@ h1,h2,p{margin:0}
   }
 
   // ---- My data: saved only on this phone, one set for each account -------------------------------
-  var H, ST, WK, X;
+  var H, ST, WK, X, MY; // MY: where I train and what I have
   function iso(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function num(n) { return String(Math.round(n * 10) / 10); }
   function ukey(k) { return 'easyfit-' + k + ':' + (AUTH.session ? AUTH.session.email : 'phone'); }
@@ -872,6 +989,7 @@ h1,h2,p{margin:0}
     ST = read('training', { lift: {}, log: [], easier: false, hurt: {}, physio: '' });
     X = read('extra', { date: '', add: [] });
     WK = read('workout', {}); if (!WK.items) WK = null;
+    MY = read('mine', { at: 'gym', gear: null });
     S.saved = read('saved', {});
     var p = read('schedule', {}); SCH = freshSch();
     if (p.days && p.days.length === 7) Object.assign(SCH, p, { saved: true });
@@ -883,10 +1001,12 @@ h1,h2,p{margin:0}
   function award() { ST.log.forEach(function (l, i) { P.badges(ST.log.slice(0, i + 1)).forEach(function (b) { if (b.got && !ST.badges[b.id]) ST.badges[b.id] = l.date; }); }); }
   function saveH() { write('health', H); }
   function saveST() { write('training', ST); }
+  function saveMY() { write('mine', MY); }
+  function place() { return { at: MY.at, gear: MY.gear || [] }; }
   function saveWK() { write('workout', WK); }
   function chk() { return P.check(H); }
   function why(id) { return P.blocked(id, chk(), ST.hurt); }
-  function planFor(name) { return P.build(name, H, chk(), ST); }
+  function planFor(name) { return P.build(name, H, chk(), ST, undefined, place()); }
   /** The training day to show: today's if there is one, or the next one. */
   function session(later) {
     var now = new Date(), done = ST.log.length && ST.log[ST.log.length - 1].date === iso(), of = SCH.days.filter(Boolean).length;
@@ -912,7 +1032,7 @@ h1,h2,p{margin:0}
   function todayPlan() {
     var p = planFor(session().name);
     if (X.date === iso() && p.items.length) {
-      X.add.forEach(function (id) { if (!why(id) && !p.items.some(function (i) { return i.id === id; })) p.items.push(P.item(id, H, chk(), ST)); });
+      X.add.forEach(function (id) { if (!why(id) && P.fits(id, place()) && !p.items.some(function (i) { return i.id === id; })) p.items.push(P.item(id, H, chk(), ST)); });
       p.mins = P.minutes(p.items);
     }
     return p;
@@ -922,14 +1042,16 @@ h1,h2,p{margin:0}
     if (!WK) return null;
     if (WK.date !== iso() || chk().status === 'stop' || chk().status === 'todo') { WK = null; saveWK(); return null; }
     if (WK.finish) return WK;
+    // Lists of my own and an open page can be older than the check-up: what is blocked now goes out here.
     var cur = WK.items[WK.i];
     WK.items = WK.items.filter(function (i) { return !why(i.id) || i === cur && WK.hurt || i.sd.some(Boolean) && i !== cur; });
     if (!WK.items.length) { WK = null; saveWK(); return null; }
+    if (WK.kind && WK.items[WK.i] !== cur) { WK.side = 0; pausePlay(); }
     WK.i = Math.max(0, Math.min(WK.items.indexOf(cur) >= 0 ? WK.items.indexOf(cur) : WK.i, WK.items.length - 1));
-    WK.items.forEach(function (i) { if (i.kg) i.kg = Math.min(i.kg, Math.max(2.5, Math.floor(chk().maxKg / 2.5) * 2.5)); });
+    WK.items.forEach(function (i) { var e = P.BY[i.id], s = P.stepKg(e); if (i.kg) i.kg = Math.min(i.kg, Math.max(s, Math.floor(P.capKg(e, chk()) / s) * s)); });
     return WK;
   }
-  function topKg(i) { return Math.min(chk().maxKg, i.gentle ? i.base + 2.5 : 999); }
+  function topKg(i) { var e = P.BY[i.id]; return Math.min(P.capKg(e, chk()), i.gentle ? i.base + P.stepKg(e) : 999); }
   function withSets(i) { i.sd = []; i.base = i.kg; for (var k = 0; k < i.sets; k++) i.sd.push(false); return i; }
   function startWorkout() {
     if (WK && WK.date === iso() && !WK.finish) return true;
@@ -939,14 +1061,26 @@ h1,h2,p{margin:0}
     WK = { date: iso(), name: p.name, items: p.items.map(withSets), i: 0, feel: '', pain: 0, t0: Date.now(), tm: null }; saveWK();
     return true;
   }
-  function endWorkout() {
-    WK.hurt = false; WK.tm = null; WK.t1 = Date.now();
+  /** Cardio or stretching. The rules look again at the moment it starts. */
+  function startPlay(p) {
+    if (WK && WK.date === iso() && !WK.finish) { S.msg = 'You have a workout in progress. Finish it first, on Today.'; return false; }
+    if (todayState() !== 'plan') return false;
+    var items = p.items.filter(function (i) { return !why(i.id); });
+    if (!items.length) { S.msg = 'Pick something first.'; return false; }
+    S.msg = '';
+    WK = { date: iso(), kind: p.kind, name: p.name, items: items.map(withSets), i: 0, side: 0, feel: '', pain: 0, t0: Date.now(), tm: null };
+    startTimer(p.kind === 'cardio' ? 'run' : 'ready', p.kind === 'cardio' ? items[0].mins * 60000 : 5000); saveWK();
+    return true;
+  }
+  function endWorkout(at) {
+    WK.hurt = false; WK.tm = null; WK.t1 = at || Date.now();
     if (!WK.items.concat(WK.gone || []).some(function (i) { return i.sd.some(Boolean); })) { WK = null; saveWK(); location.hash = '#today'; return; }
     WK.finish = true; S.msg = ''; saveWK(); location.hash = '#rate';
   }
   function saveWorkout() {
     var c = chk();
     var e = { date: WK.date, name: WK.name, feel: WK.feel, pain: WK.pain, base: c.baseline, items: WK.items.concat(WK.gone || []).map(function (i) { return { id: i.id, kg: i.kg, sets: i.sets, mins: i.mins, done: i.sd.filter(Boolean).length }; }).filter(function (i) { return i.done; }) };
+    if (WK.kind) e.kind = WK.kind;
     var secs = Math.round((WK.t1 - WK.t0) / 1000); if (secs > 0 && secs < 4 * 3600) e.secs = secs;
     e.ask = c.limited || e.pain > 0;
     e.bad = P.tooMuch(e, c);
@@ -1044,8 +1178,8 @@ h1,h2,p{margin:0}
     if (CK.step === 1) need = badField(['scan.fat', 'scan.muscle', 'scan.water', 'report.maxKg']);
     if (CK.step === 2) need = { stops: 'Answer the first question. Tap “None of these” if it is all fine.', surgery: 'Tell me if you ever had surgery.', surgeryArea: 'Tap where the surgery was.', cleared: 'Tell me if your doctor or physio said yes to the gym.', pain: 'Tell me if you have pain.', painArea: 'Tap where the pain is.', body: 'Your weight, height or age is missing. Go back to step 1.', exp: 'Go back to step 1 and tap how long you have trained.' }[m] || '';
     CK.msg = need;
-    if (need) { render(false); var sc = phone.firstElementChild; sc.scrollTop = sc.scrollHeight; return; }
-    if (CK.step < 2) { CK.step++; render(true); phone.firstElementChild.scrollTop = 0; return; }
+    if (need) { render(false); scr().scrollTop = scr().scrollHeight; return; }
+    if (CK.step < 2) { CK.step++; render('on'); return; }
     var last = H.weights[H.weights.length - 1];
     if (!last || last.kg !== H.weight) logWeight();
     H.painOn = iso(); CK = { step: 0, raw: {} };
@@ -1056,7 +1190,7 @@ h1,h2,p{margin:0}
   screens.result = function () {
     var c = chk(), stop = c.status === 'stop', best = P.bestDays(H, c), same = best.join() === SCH.days.join(), r = P.rhythm(H, c, ST);
     var li = function (l) { return '<ul style="margin:0;padding:0 0 0 20px;display:flex;flex-direction:column;gap:8px;font-size:17px;line-height:24px">' + l.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>'; };
-    var out = P.EX.filter(function (e) { return why(e.id); }), names = function (l) { return l.map(function (i) { return DAY_NAMES[i]; }).join(', '); };
+    var out = P.EX.filter(function (e) { return P.fits(e.id, place()) && why(e.id); }), names = function (l) { return l.map(function (i) { return DAY_NAMES[i]; }).join(', '); };
     var on = function (d) { return d.map(function (x, i) { return x ? i : -1; }).filter(function (i) { return i >= 0; }); };
     return '<div class="scr noscroll" style="overflow-y:auto;background:' + LIGHT + '">' + roundBtn('#body', 'Back', icon('M14.5 5.5 8 12l6.5 6.5', '#0F1220', 22, 2.2), 16) +
       '<div style="padding:120px 14px 40px;display:flex;flex-direction:column;gap:16px">' +
@@ -1153,9 +1287,84 @@ h1,h2,p{margin:0}
       '<p style="font-size:15px;line-height:21px;color:#3B4258">Forgot it? Log out, then tap “Forgot my password”.</p></form></div></div>';
   };
 
-  var TITLES = { login: 'Log in', move: 'Your data', password: 'Change my password', goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Machines', tutorial: 'Exercise', check: 'Check-up', result: 'Your check-up', rate: 'How was it?', workout: 'Workout', coach: 'Coach', progress: 'Progress', schedule: 'Schedule' };
-  var phone = document.getElementById('phone');
+  var TITLES = { cardio: 'Cardio', stretch: 'Stretching', login: 'Log in', move: 'Your data', password: 'Change my password', goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Exercises', tutorial: 'Exercise', check: 'Check-up', result: 'Your check-up', rate: 'How was it?', workout: 'Workout', coach: 'Coach', progress: 'Progress', schedule: 'Schedule' };
+  var phone = document.getElementById('phone'), view = document.getElementById('view'), panel = document.getElementById('panel'), toast = document.getElementById('toast');
   var current = null;
+  function scr() { return view.firstElementChild; }
+  function parse(html) { var t = document.createElement('template'); t.innerHTML = html; return t.content.firstElementChild; }
+  /** Change only what is different, so the keyboard stays open, the page keeps its place and nothing flashes. */
+  function morph(a, b) {
+    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.nodeType === 1 && a.getAttribute('data-key') !== b.getAttribute('data-key')) { a.replaceWith(b); return; }
+    if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
+    var i, x, box = /^(INPUT|TEXTAREA)$/.test(a.nodeName);
+    for (i = a.attributes.length - 1; i >= 0; i--) { x = a.attributes[i].name; if (!b.hasAttribute(x)) a.removeAttribute(x); }
+    for (i = 0; i < b.attributes.length; i++) { x = b.attributes[i]; if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); }
+    if (box) { if ((a !== document.activeElement || morph.force) && a.value !== b.value) a.value = b.value; return; }
+    var old = [].slice.call(a.childNodes), now = [].slice.call(b.childNodes);
+    now.forEach(function (n, k) { if (old[k]) morph(old[k], n); else a.appendChild(n); });
+    old.slice(now.length).forEach(function (n) { n.remove(); });
+  }
+  // Going back slides the other way: the pages this person came through.
+  var TRAIL = [], TABS = ['today', 'body', 'machines', 'progress', 'coach'];
+  function wayTo(name) {
+    var h = location.hash, n = TRAIL.length;
+    if (TABS.indexOf(name) >= 0 && (TABS.indexOf(current) >= 0 || !current)) { TRAIL = [h]; return 'fade'; }
+    if (n > 1 && TRAIL[n - 2] === h) { TRAIL.pop(); return 'back'; }
+    if (TABS.indexOf(name) >= 0) { TRAIL = [h]; return 'back'; }
+    if (TRAIL[n - 1] !== h) TRAIL.push(h);
+    return current ? 'on' : 'fade';
+  }
+  function show(html, way) {
+    var old = scr(), el = parse(html);
+    [].slice.call(view.children, 1).forEach(function (x) { x.remove(); });
+    view.insertBefore(el, old);
+    el.classList.add({ on: 'inR', back: 'inL' }[way] || 'inF');
+    setTimeout(function () { el.classList.remove('inR', 'inL', 'inF'); }, 340);
+    if (!old) return;
+    // The old page is only a picture now: it must not answer to taps or to getElementById.
+    old.inert = true; old.setAttribute('aria-hidden', 'true'); old.removeAttribute('id');
+    [].forEach.call(old.querySelectorAll('[id]'), function (x) { x.removeAttribute('id'); });
+    old.classList.remove('inR', 'inL', 'inF'); old.classList.add({ on: 'outL', back: 'outR' }[way] || 'outF');
+    setTimeout(function () { old.remove(); }, 330);
+  }
+
+  // ---- Panels that slide up from the bottom. The phone's back button closes them too. ----
+  var sheets = {}, SH = null, AFTER = null;
+  function openSheet(k, more) {
+    var was = SH; SH = Object.assign({ k: k }, more || {});
+    if (was) { SH.from = was.from; drawSheet(true); return; }
+    SH.from = document.activeElement;
+    history.pushState({ sheet: 1 }, '');
+    drawSheet();
+  }
+  function drawSheet(again) {
+    if (!SH) return;
+    var s = sheets[SH.k](SH), html = '<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT" tabindex="-1" style="outline:none"><div id="grab" style="flex:none;padding:10px 14px 0 24px;touch-action:none"><span style="display:block;width:44px;height:5px;margin:0 auto 8px;border-radius:9px;background:#C3CDE6"></span><div style="display:flex;align-items:center;gap:10px"><h2 id="sheetT" style="flex:1;min-width:0;font-size:24px;line-height:30px;font-weight:700;letter-spacing:-.02em">' + s.title + '</h2><button type="button" data-act="closeSheet" aria-label="Close" class="tap" style="width:44px;height:44px;flex:none;border:0;border-radius:50%;background:#E3EBFD;display:flex;align-items:center;justify-content:center">' + icon('M6 6l12 12M18 6 6 18', '#0F1220', 20, 2.4) + '</button></div></div>' +
+      '<div class="noscroll" style="flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 34px;display:flex;flex-direction:column;gap:10px">' + s.body + '</div></div>';
+    var el = document.getElementById('sheet');
+    if (el && !el.classList.contains('off')) { morph(el, parse(html)); if (again) el.querySelector('.noscroll').scrollTop = 0; return; }
+    panel.innerHTML = '<div id="shade" class="off" data-act="closeSheet"></div>' + html;
+    el = document.getElementById('sheet'); el.classList.add('off'); view.inert = true;
+    el.offsetWidth; el.classList.remove('off'); panel.firstChild.classList.remove('off'); el.focus({ preventScroll: true });
+  }
+  function closeSheet(then) { if (!SH) { if (then) then(); return; } AFTER = then || null; if (history.state && history.state.sheet) history.back(); else hideSheet(); }
+  function hideSheet() {
+    var from = SH && SH.from, then = AFTER, el = document.getElementById('sheet');
+    SH = null; AFTER = null; view.inert = false;
+    if (el) { el.style.transform = ''; el.classList.add('off'); panel.firstChild.classList.add('off'); setTimeout(function () { if (el.classList.contains('off') && el.parentNode) panel.innerHTML = ''; }, 330); }
+    if (then) then(); else if (from && from.isConnected) from.focus({ preventScroll: true });
+  }
+  window.addEventListener('popstate', function (e) { if (SH && !(e.state && e.state.sheet)) hideSheet(); });
+  if (history.state && history.state.sheet) history.replaceState(null, '');
+  /** Go to another page, also from a panel. */
+  function go(hash) { closeSheet(function () { location.hash = hash; }); return true; }
+
+  sheets.gear = function () {
+    var g = SH.gear, c = function (k, label) { return chip('gearPick', k, label, k ? g.indexOf(k) >= 0 : !g.length, 'width:100%;min-height:56px;font-size:18px' + ((k ? g.indexOf(k) >= 0 : !g.length) ? '' : ';background:#FFFFFF')); };
+    return { title: 'What do you have at home?', body: '<p style="padding:0 6px;font-size:16px;line-height:22px;color:#3B4258">Tap all that fit. You can change it later.</p>' + c('', 'Nothing') + c('band', 'An elastic band') + c('dumbbell', 'Dumbbells') + redBtn('gearOk', 'Done') };
+  };
+
+  /** animate: true for a new page, 'on' or 'back' for a new step on the same page, false when something changed on it. */
   function render(animate) {
     var path = (location.hash || (P.missing(H) ? '#goal' : '#today')).slice(1), name = path.split('-')[0], id = path.slice(name.length + 1);
     if (name === 'tutorial' && P.BY[id] && S.ex !== id) { S.ex = id; S.pose = 'start'; }
@@ -1175,20 +1384,21 @@ h1,h2,p{margin:0}
     if ((name === 'password' || name === 'move') && !AUTH.session) { name = 'schedule'; history.replaceState(null, '', '#schedule'); }
     if (name !== 'schedule') S.pwOk = false;
     if (name !== 'password') S.pw = freshS().pw;
-    var keepScroll = !animate && phone.firstElementChild ? (phone.querySelector('.scr.noscroll, .scr > .noscroll') || {}).scrollTop : 0;
-    phone.innerHTML = screens[name]();
-    var root = phone.firstElementChild;
-    document.body.style.background = window.innerWidth <= 500 ? root.style.background : '';
-    if (animate) root.classList.add('enter');
-    else {
-      var sc = phone.querySelector('.scr.noscroll, .scr > .noscroll');
-      if (sc && keepScroll) sc.scrollTop = keepScroll;
-    }
+    if (needsLogin() && SH) hideSheet();
+    if (name !== 'cardio' && name !== 'stretch' && name !== 'rate') S.msg = '';
+    var html = screens[name]();
+    if (name === current && (!animate || animate === 'chat') && scr()) morph(scr(), parse(html));
+    else show(html, animate === 'on' || animate === 'back' ? animate : wayTo(name));
+    morph.force = false;
+    document.body.style.background = window.innerWidth <= 500 ? scr().style.background : '';
+    if (SH) drawSheet();
     document.title = 'EasyFit: ' + TITLES[name];
     current = name; keepAwake();
     if (name === 'login' && animate && A.state !== 'on') checkLogin();
     if (name === 'coach' && animate === 'chat') { var c = document.getElementById('chat'); c.scrollTop = c.scrollHeight; }
   }
+  /** After "It hurts" in cardio or stretching: the next one waits until they tap. */
+  function playAgain() { if (!WK.kind) return; WK.side = 0; startTimer(WK.kind === 'cardio' ? 'run' : 'ready', WK.kind === 'cardio' ? WK.items[WK.i].mins * 60000 : 5000); pausePlay(); }
   function toggle(list, a) { var i = list.indexOf(a); if (i < 0) list.push(a); else list.splice(i, 1); }
   function toggleArea(list, x) { var i = list.map(function (y) { return y.area; }).indexOf(x.area); if (i < 0) list.push(x); else list.splice(i, 1); }
   /** This exercise hurts: leave it out for two weeks, and keep the sets already done. */
@@ -1199,6 +1409,22 @@ h1,h2,p{margin:0}
     WK.items.splice(WK.i, 1); WK.i = Math.max(0, Math.min(WK.i, WK.items.length - 1));
   }
   var actions = {
+    go: function (a) { return go(a); },
+    closeSheet: function () { closeSheet(); return true; },
+    place: function (a) { MY.at = a; saveMY(); if (a === 'home' && !MY.gear) openSheet('gear', { gear: [] }); },
+    gear: function () { openSheet('gear', { gear: (MY.gear || []).slice() }); return true; },
+    gearPick: function (a) { if (a) toggle(SH.gear, a); else SH.gear = []; drawSheet(); return true; },
+    gearOk: function () { MY.gear = SH.gear; saveMY(); closeSheet(function () { render(false); }); return true; },
+    pickAct: function (a) { S.act = a; S.msg = ''; },
+    mins: function (a) { S.mins = +a; },
+    pickStr: function (a) { toggle(S.str, a); S.msg = ''; },
+    startCardio: function () { wakeSound(); if (!S.act) { S.msg = 'Pick an activity first.'; return; } if (startPlay(P.cardio(S.act, S.mins, H, chk(), ST, undefined, place()))) { location.hash = '#workout'; return true; } },
+    startStretch: function (a) { wakeSound(); if (startPlay(P.stretch(a === 'own' ? S.str : a, H, chk(), ST))) { S.str = []; location.hash = '#workout'; return true; } },
+    playPause: function () { var t = WK.tm; wakeSound(); if (t.k === 'pause') { var n = Date.now(); WK.tm = { k: t.was, at: n - (t.len - t.left), end: n + t.left, len: t.len }; } else pausePlay(); saveWK(); },
+    playNext: function () { if (playOn(false)) { endWorkout(); return true; } saveWK(); },
+    playBack: function () { if (WK.side) WK.side = 0; else if (WK.i) { WK.i--; } var it = WK.items[WK.i]; if (it.sd.indexOf(false) < 0) it.sd[it.sd.length - 1] = false; startTimer('ready', 5000); saveWK(); },
+    /** Finish cardio early: only the minutes really done are saved. */
+    playEnd: function () { var t = WK.tm, it = WK.items[0], ms = t.len - (t.k === 'pause' ? t.left : t.end - Date.now()); if (ms >= 30000) { it.mins = Math.max(1, Math.round(ms / 60000)); it.sd[0] = true; } endWorkout(); return true; },
     goal: function (a) { H.goal = a; saveH(); },
     muscleView: function () { S.mode = 'muscle'; },
     skinView: function () { S.mode = 'skin'; },
@@ -1218,7 +1444,7 @@ h1,h2,p{margin:0}
     cleared: function (a) { var p = a.split('.'); H.surgeries.forEach(function (s) { if (s.area === p[0]) s.cleared = p[1]; }); CK.msg = ''; saveH(); },
     pain: function (a) { H.pain = a; if (a === 'no') H.pains = []; CK.msg = ''; saveH(); },
     painArea: function (a) { toggleArea(H.pains, { area: a, score: 3 }); CK.msg = ''; saveH(); },
-    ckBack: function () { CK.step--; CK.msg = ''; render(true); phone.firstElementChild.scrollTop = 0; return true; },
+    ckBack: function () { CK.step--; CK.msg = ''; render('back'); return true; },
     ckNext: function () { checkNext(); return true; },
     useDays: function () { SCH.days = P.bestDays(H, chk()); saveSch(); syncPush(); },
     wipe: function () { if (!S.wipe) { S.wipe = true; return; } stopPush(); EasyAccounts.KINDS.forEach(function (k) { write(k, null); }); S = freshS(); loadMe(); location.hash = '#goal'; return true; },
@@ -1238,20 +1464,20 @@ h1,h2,p{margin:0}
     // Workout
     startWk: function () { if (startWorkout()) { location.hash = '#workout'; return true; } },
     set: function (a) { var it = WK.items[WK.i], i = +a; wakeSound(); if (it.sd[i]) { it.sd[i] = false; it.t1 = 0; WK.tm = null; } else setDone(i); saveWK(); },
-    kgUp: function () { var it = WK.items[WK.i]; if (it.kg + 2.5 <= topKg(it)) it.kg += 2.5; saveWK(); },
-    kgDown: function () { var it = WK.items[WK.i]; it.kg = Math.max(2.5, it.kg - 2.5); saveWK(); },
-    goSet: function () { var it = WK.items[WK.i], n = Date.now(); wakeSound(); it.t0 = it.t0 || n; WK.tm = { k: 'set', at: n }; if (it.mins) WK.tm.end = n + it.mins * 60000; saveWK(); },
+    kgUp: function () { var it = WK.items[WK.i]; var s = P.stepKg(P.BY[it.id]); if (it.kg + s <= topKg(it)) it.kg += s; saveWK(); },
+    kgDown: function () { var it = WK.items[WK.i]; var s = P.stepKg(P.BY[it.id]); it.kg = Math.max(s, it.kg - s); saveWK(); },
+    goSet: function () { var it = WK.items[WK.i], n = Date.now(); wakeSound(); it.t0 = it.t0 || n; WK.tm = { k: 'set', at: n }; if (setLen(it)) WK.tm.end = n + setLen(it); saveWK(); },
     endSet: function () { wakeSound(); setDone(WK.items[WK.i].sd.indexOf(false)); saveWK(); },
     nextEx: function () { stopSet(); WK.i++; saveWK(); },
     prevEx: function () { stopSet(); if (WK.i) WK.i--; saveWK(); },
-    hurt: function () { WK.hurt = true; WK.tm = null; saveWK(); },
+    hurt: function () { WK.hurt = true; if (WK.kind) pausePlay(); else WK.tm = null; saveWK(); },
     hurtNo: function () { WK.hurt = false; saveWK(); },
-    hurtSkip: function () { hurtNow(); if (!WK.items.length) { endWorkout(); return true; } saveWK(); },
-    hurtSwap: function (a) { var i = WK.i; hurtNow(); WK.items.splice(i, 0, withSets(P.item(a, H, chk(), ST))); WK.i = i; saveWK(); },
+    hurtSkip: function () { var end = WK.i >= WK.items.length - 1 && WK.kind; hurtNow(); if (!WK.items.length || end) { endWorkout(); return true; } playAgain(); saveWK(); },
+    hurtSwap: function (a) { var i = WK.i, m = WK.items[i].mins; hurtNow(); if (why(a)) return; WK.items.splice(i, 0, withSets(P.item(a, H, chk(), ST, WK.kind === 'cardio' ? m : 0))); WK.i = i; playAgain(); saveWK(); },
     hurtEnd: function () { hurtNow(); endWorkout(); return true; },
     finishWk: function () { endWorkout(); return true; },
     feel: function (a) { WK.feel = a; S.msg = ''; saveWK(); },
-    saveWk: function () { if (!WK.feel) { S.msg = 'Tap how the weight was first.'; return; } saveWorkout(); location.hash = '#today'; return true; },
+    saveWk: function () { if (!WK.feel) { S.msg = WK.kind ? 'Tap how it felt first.' : 'Tap how the weight was first.'; return; } saveWorkout(); location.hash = '#today'; return true; },
     nextDay: function (a) { nextDay(a); },
     painToday: function () { H.painOn = iso(); saveH(); },
     sawPhysio: function () { ST.physio = iso(); saveST(); },
@@ -1276,7 +1502,7 @@ h1,h2,p{margin:0}
     logout: function () { logOut(); return true; },
     toLogin: function () { if (AUTH.session) { A.expire(); return true; } AUTH.localOnly = false; A.save(); L = freshL(); location.hash = '#login'; return true; },
     swap: function (a) {
-      if (why(a) || !startWorkout()) return;
+      if (why(a) || WK && WK.date === iso() && WK.kind || !startWorkout()) return;
       var at = WK.items.map(function (i) { return i.id; }).indexOf(a), g = P.BY[a].group;
       if (at < 0) {
         // Take the place of an exercise for the same muscles that has not started, or of the current one.
@@ -1289,8 +1515,25 @@ h1,h2,p{margin:0}
   };
   phone.addEventListener('click', function (e) {
     var el = e.target.closest('[data-act]');
-    if (!el) return;
+    if (!el || el.disabled) return;
     if (actions[el.dataset.act](el.dataset.arg) !== true) render(false);
+  });
+  // A panel follows the finger down, and closes after a swipe.
+  phone.addEventListener('pointerdown', function (e) {
+    var g = e.target.closest('#grab'), el = document.getElementById('sheet'); if (!g || e.target.closest('button') || !SH) return;
+    var y0 = e.clientY, t0 = Date.now(), k = phone.getBoundingClientRect().width / phone.offsetWidth || 1, dy = 0;
+    el.style.transition = 'none'; try { g.setPointerCapture(e.pointerId); } catch (x) {}
+    var mv = function (ev) { dy = Math.max(0, (ev.clientY - y0) / k); el.style.transform = 'translateY(' + dy + 'px)'; };
+    var up = function () { g.removeEventListener('pointermove', mv); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); el.style.transition = ''; if (dy > 110 || dy > 30 && dy / (Date.now() - t0) > .5) closeSheet(); else el.style.transform = ''; };
+    g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+  });
+  phone.addEventListener('keydown', function (e) {
+    if (!SH) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+    if (e.key !== 'Tab') return;
+    var el = document.getElementById('sheet'), all = [].filter.call(el.querySelectorAll('button,input,a[href],textarea'), function (x) { return !x.disabled; }), a = document.activeElement;
+    if (!all.length) return;
+    if (e.shiftKey && (a === all[0] || a === el)) { e.preventDefault(); all[all.length - 1].focus(); } else if (!e.shiftKey && a === all[all.length - 1]) { e.preventDefault(); all[0].focus(); }
   });
   phone.addEventListener('input', function (e) {
     var id = e.target.id;
