@@ -10,7 +10,7 @@
 // Surgery, pain and check-up results are not part of this: the app keeps them on the phone.
 // When accounts are set up (SUPABASE_URL and SUPABASE_ANON_KEY in Vercel), only logged-in people can use it,
 // so strangers can't use up the free quota. Send the login as "Authorization: Bearer <token>".
-// Errors: { error: 'rate_limit' | 'daily_limit' | 'not_logged_in' | 'accounts_down' | 'accounts_problem' | 'not_set_up' | 'bad_request' | 'busy' | 'failed' } with a status code.
+// Errors: { error: 'rate_limit' | 'daily_limit' | 'not_logged_in' | 'accounts_down' | 'accounts_problem' | 'not_set_up' | 'bad_request' | 'busy' | 'ai_key' | 'ai_account' | 'failed' } with a status code.
 import '../plan.js';
 import { readKeys } from './_supabase.js';
 
@@ -75,8 +75,8 @@ const fail = (error, status) => json({ error }, status);
 const clip = (v, max = MAX_TEXT) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 export async function POST(request) {
-  const account = process.env.CLOUDFLARE_ACCOUNT_ID;
-  const token = process.env.CLOUDFLARE_API_TOKEN;
+  const account = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim(); // a space copied with the key must not break it
+  const token = (process.env.CLOUDFLARE_API_TOKEN || '').trim();
   if (!account || !token) return fail('not_set_up', 503);
 
   // Only answer the EasyFit page itself.
@@ -137,7 +137,8 @@ export async function POST(request) {
         chat_template_kwargs: { enable_thinking: false },
       }),
     });
-  } catch {
+  } catch (e) {
+    console.error('Coach: no answer from Cloudflare', e && e.name);
     return fail('failed', 502);
   }
   if (!r.ok || !r.body) {
@@ -146,6 +147,9 @@ export async function POST(request) {
     if (/daily free allocation|neurons/i.test(why)) return fail('daily_limit', 429);
     if (r.status === 429) return fail('busy', 429);
     console.error('Coach: Cloudflare answered', r.status, why.slice(0, 300));
+    // Tell the owner what to repair: the Account ID does not exist, or the token is wrong or may not use Workers AI.
+    if (/"code":\s*700[03]\b/.test(why)) return fail('ai_account', 502);
+    if (r.status === 401 || r.status === 403) return fail('ai_key', 502);
     return fail('failed', 502);
   }
 

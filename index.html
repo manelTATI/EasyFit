@@ -856,6 +856,9 @@ h1,h2,p{margin:0}
         reply.content = code === 'not_logged_in' ? 'Log in or make a free account to talk to your coach.'
           : code === 'not_set_up' ? 'The coach is not set up yet. Add the two Cloudflare keys in Vercel (the README shows how), then try again.'
           : code === 'daily_limit' ? 'The free coach messages for today are used up. They come back at ' + resetTime() + '.'
+          : code === 'ai_key' ? 'Cloudflare refused the coach’s key. The app owner has to check CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Vercel, then redeploy.'
+          : code === 'ai_account' ? 'Cloudflare does not know this account. The app owner has to check CLOUDFLARE_ACCOUNT_ID in Vercel, then redeploy.'
+          : code === 'failed' ? 'The coach has a problem on its side, not your internet. Try again in a few minutes.'
           : (code === 'busy' || code === 'rate_limit') ? 'The coach is busy right now. Try again in a minute.'
           : /^(accounts_problem|(secret|wrong|bad|missing)_key|(wrong|missing)_url)$/.test(code) ? 'The coach is closed until the app owner fixes the account keys in Vercel.'
           : (code === 'down' || code === 'accounts_down') ? 'I can’t check your login, so the coach has to wait. ' + EasyAccounts.say({ code: 'down' })
