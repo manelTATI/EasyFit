@@ -12,12 +12,27 @@ On a computer it shows a phone in the middle of the page; on a phone it fills th
 1. Goal
 2. Check-up in 3 steps: body, bilan, health questions, then the result (what is left out, and why)
 3. Body (3D body, your numbers, muscle picker)
-4. Today (your workout, or why there is none today)
-5. Machines and exercises (26), with a tutorial for each
-6. Workout (a timer for each set, exercise and rest, weight, "It hurts") and a short rating at the end
-7. AI coach
-8. Progress and achievements
-9. Schedule (gym days, time, reminders, your name, account and password, delete my data), opened from the bell on Today
+4. Today (your workout, or why there is none today), with "Change" and "Or choose something else"
+5. Exercises (58: gym, home, cardio, stretching). Each has How to, My progress, History and "Start this exercise"
+6. My workouts (up to 20 of your own, with 15 exercises each)
+7. Cardio and Stretching (one big timer)
+8. Workout (a table of sets with last time, kg and reps, warm-ups, timers, "It hurts"), a summary and a short rating
+9. AI coach
+10. Progress (weeks in a row, 6 months, calendar, muscle balance, best weights, achievements) and My weights
+11. Schedule (your week, breaks, reminders, account, backup), opened from the bell on Today
+
+## Home, cardio and stretching
+
+Pick "At the gym" or "At home" on Today, and say what you have at home (nothing, a band, dumbbells). EasyFit then only
+uses exercises that fit. Cardio is 20 minutes at most for new people, people over 65 and people with limits.
+Stretching sessions leave out every stretch that is not safe for you.
+
+## My weights
+
+Each exercise has its own weight. You change it on the exercise page, in My weights, during a workout or with the coach.
+Machines move by 2.5 kg, dumbbells by 1 kg, and you can type a number. `P.limit` in `plan.js` always wins: the report's heaviest
+weight, your own limit in the check-up, and for gentle exercises one step above the last weight that went well. Two dumbbells
+share the limit. A switch on each exercise stops EasyFit from raising the weight by itself; it still goes down after too much.
 
 ## Safety rules
 
@@ -33,6 +48,9 @@ who had surgery uses the app.** In short:
   Back surgery: no workout for 6 months.
 - Pain 1 to 3 out of 10: no hard exercises for that area. 4 to 6: only gentle ones. 7 or more: no workout.
 - What the person's own report says to avoid, and its heaviest weight, always win.
+- With limits: one session a day, a rest day after it, and not more sets or less rest than the plan. The schedule refuses a
+  change that breaks this, and offers another day.
+- A plan, a workout of your own or a typed address never makes an exercise safe: `P.dayState` and `P.blocked` decide again at each start.
 - More pain during or the day after a workout: lighter next time. Twice in three workouts: see a physio.
 
 Each exercise has a `load` from 1 to 3 for each body area, and `moves` that a report can rule out. A physio can
@@ -40,7 +58,8 @@ check these two lines for every exercise. Run `npm test` after any change.
 
 ## Your data
 
-Name, achievements, body, check-up, surgery, pain, workouts and schedule are saved in the browser on the phone only, one set
+Name, achievements, body, check-up, surgery, pain, workouts (each set with its kg and reps, the last 1,000 workouts), your own
+workouts, your weights and your schedule are saved in the browser on the phone only, one set
 for each account. They are never sent to a server, so they do not follow you to another phone. Clearing the browser's data deletes them.
 
 Several people can use one phone. After logging out, nothing from the last person is on the screen. If someone used EasyFit
@@ -60,20 +79,23 @@ second time it is opened.
 
 ## Reminders
 
-On Schedule you pick your gym days, the time and when to be reminded (at start, 15 min,
-30 min or 1 hour before). Two kinds of reminder:
+On Schedule you plan each day: EasyFit's suggestion, a certain workout, one of yours, cardio, stretching or rest, with its own
+time and place, up to 2 sessions a day. Drag a workout to another day or tap the pencil, then choose "Just this week" or
+"Every week". You can also take a break of up to 60 days. `P.dayPlan` in `plan.js` says what is planned on a date, and
+everything reads from it. Two kinds of reminder:
 
-- **Add to my calendar** downloads a calendar file with a weekly event for each day and two alarms:
-  at 8 in the morning, and before the workout.
-  Your phone's calendar then reminds you even when EasyFit is closed.
+- **Add to my calendar** downloads a calendar file with each session at its own time, and alarms at 8 in the morning and before
+  the workout. Your phone's calendar then reminds you even when EasyFit is closed. After a change, add it again: EasyFit tells you.
 - **Phone notifications** remind you at 8 in the morning and before the workout, even when EasyFit is closed
   (needs an account and the setup below). Without the setup they only work while EasyFit is open.
   On iPhone this needs iOS 16.4 or later and EasyFit added to the Home Screen.
 
 ### Set up closed-app reminders (free)
 
-Supabase checks every 5 minutes who has a workout soon and asks `api/push.js` to send the notification. The server
-keeps only the gym days, time and time zone of each phone, and forgets a phone after 90 days without opening EasyFit.
+The phone sends a list of the exact moments for the next 8 weeks (120 at most), without the names of the workouts. Supabase
+checks every 5 minutes and asks `api/push.js` to send what is due: each moment once, never more than 15 minutes late. The phone
+finds the name itself. The server deletes moments that have passed, and a phone that did not open EasyFit for 90 days.
+Logging out stops the reminders on that phone.
 
 1. Run `npm run push-setup -- https://your-app.vercel.app` with your real (production) address. Preview addresses don't
    work, because Vercel puts a login in front of them.
@@ -141,9 +163,10 @@ about 280 coach messages (an estimate). After that the coach says to come back l
 4. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`, then redeploy.
 
 The keys stay in Vercel and are never in the app or in git. The coach gets the goal, the picked muscles, today's
-workout and the list of exercises that are safe for this person. It does not get weight, height, age, weight limit, check-up,
+workout, home or gym, and the list of exercises that are safe for this person. It does not get weight, height, age, weight limit, check-up,
 surgery or pain. A message with health words (in English, French or simple Arabic) is not sent: the app answers it
-from the safety rules. This word list can miss some wording, so the chat also asks people to keep health details
+from the safety rules. Messages like "the leg press is too easy" are also answered by the app, with a card to change the weight.
+The AI never gets a kg: numbers with kg in the chat are taken out before sending. This word list can miss some wording, so the chat also asks people to keep health details
 in the check-up. The model is set at the top of `api/coach.js`.
 
 ## Pictures
