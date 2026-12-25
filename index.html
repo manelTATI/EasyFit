@@ -22,6 +22,7 @@ body{background:#DCE4F7;font-family:-apple-system,'SF Pro Text',system-ui,Roboto
 /* --crop: the empty space for the status bar at the top of each screen, hidden when the phone already leaves it free */
 .scr{position:absolute;inset:calc(-1*var(--crop,0px)) 0 0;overflow:hidden}
 #safe{position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top)}
+.knob{transition:transform .25s cubic-bezier(.34,1.4,.64,1)}
 .duo{display:flex;gap:8px}.duo>*{flex:1 1 0!important;min-width:0;padding-left:8px!important;padding-right:8px!important}
 #clock,.tn{font-variant-numeric:tabular-nums}
 .enter{animation:efIn .3s cubic-bezier(.34,1.4,.64,1)}
@@ -75,7 +76,7 @@ h1,h2,p{margin:0}
   var RED = 'background:#D92316;color:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;border:0;border-radius:999px;';
 
   // What is on the screen now. A new person on this phone gets a new one, so nothing from the last person stays.
-  function freshS() { return { mode: 'muscle', filter: 'All', q: '', act: '', mins: 10, str: [], msg: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, chat: [], typing: false, pw: { cur: '', next: '', busy: false, msg: '' } }; }
+  function freshS() { return { mode: 'muscle', filter: 'All', q: '', act: '', mins: 10, str: [], msg: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, hit: {}, chat: [], typing: false, pw: { cur: '', next: '', busy: false, msg: '' } }; }
   var S = freshS();
   var PICKS = ['Chest', 'Lats', 'Biceps', 'Abs'];
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -477,6 +478,37 @@ h1,h2,p{margin:0}
       '</div>' + tabBar('machines') + '</div>';
   };
 
+  // ---- My weights. Every change goes through P.setKg, so the limits always win. ----
+  function liveWk() { return WK && WK.date === iso() && !WK.finish ? WK : null; }
+  function kgNow(id) { return P.item(id, H, chk(), ST).kg; }
+  /** Save my weight. Sets that are not done yet in a workout in progress change too. */
+  function saveKg(id, v) {
+    var x = P.setKg(id, v, chk(), ST), w = liveWk();
+    if (!x || why(id)) return null;
+    ST.lift[id] = x.kg; saveST();
+    if (w && !w.kind) { w.items.forEach(function (i) { if (i.id === id) newItemKg(i, x.kg); }); saveWK(); }
+    return x;
+  }
+  function limitNote(id, l) { return '<p role="status" style="font-size:15px;line-height:21px;font-weight:600;color:#7A4B00">' + P.limitText(l, P.BY[id]) + (l.by === 'mine' ? ' <a href="#check" style="display:inline-block;padding:4px 0">Change my limit</a>' : '') + '</p>'; }
+  /** − [ 12.5 ] kg +. key: 'lift' saves at once, 'c3' is the card in message 3 of the chat. */
+  function kgBox(id, kg, key, hit) {
+    var e = P.BY[id], l = P.limit(id, chk(), ST), s = P.stepKg(e), b = function (d, label, t, off) { return '<button type="button" data-act="kgStep" data-arg="' + key + '.' + id + '.' + d + '" aria-label="' + label + ', ' + e.name + '" class="tap" style="width:48px;height:48px;flex:none;border:0;border-radius:50%;background:#E3EBFD;font-size:26px;line-height:26px;font-weight:600;color:#0F1220;opacity:' + (off ? .4 : 1) + '">' + t + '</button>'; };
+    return '<div style="display:flex;align-items:center;gap:8px">' + b(-1, 'Less weight', '−', kg <= s) + '<label style="display:flex;align-items:center;gap:6px"><span class="sr">My weight for ' + e.name + ', in kg</span><input data-kg="' + key + '.' + id + '" type="text" inputmode="decimal" autocomplete="off" maxlength="6" value="' + num(kg) + '" style="' + FIN + 'width:86px;padding:0 6px;text-align:center"><b style="font-size:17px">kg' + (e.two ? ' each' : '') + '</b></label>' + b(1, 'More weight', '+', kg >= l.max) + '</div>' + (hit ? limitNote(id, hit) : '');
+  }
+  function autoSwitch(id) {
+    var on = !ST.fix[id];
+    return '<button type="button" role="switch" aria-checked="' + on + '" data-act="fixKg" data-arg="' + id + '" class="tap" style="width:100%;min-height:48px;padding:0;border:0;background:none;display:flex;align-items:center;gap:12px;text-align:left"><span style="flex:1;font-size:15px;line-height:20px;color:#3B4258">Let EasyFit change this weight after each workout</span><span style="width:52px;height:32px;flex:none;padding:3px;border-radius:999px;background:' + (on ? '#2456E6' : '#C3CDE6') + '"><span class="knob" style="display:block;width:26px;height:26px;border-radius:50%;background:#FFFFFF;transform:translateX(' + (on ? 20 : 0) + 'px)"></span></span></button>';
+  }
+  screens.weights = function () {
+    var mine = {}, c = chk(); if (c.status === 'todo' || c.status === 'stop') return page(pageHead('#progress', 'My weights', '') + closedCard());
+    Object.keys(ST.lift).forEach(function (id) { mine[id] = 1; }); ST.log.forEach(function (l) { l.items.forEach(function (i) { mine[i.id] = 1; }); }); MY.own.forEach(function (w) { w.items.forEach(function (i) { mine[i.id] = 1; }); });
+    var all = okFirst(P.EX.filter(function (e) { return e.kg; })), row = function (id) {
+      var e = P.BY[id], no = why(id), kg = no ? 0 : kgNow(id);
+      return '<section style="flex:none;padding:12px 16px 12px 12px;border-radius:30px;background:' + (no ? 'rgba(255,255,255,.55)' : '#FFFFFF') + ';box-shadow:0 8px 24px rgba(18,48,166,.06);display:flex;flex-direction:column;gap:8px"><a href="#tutorial-' + id + '" class="tap" style="display:flex;align-items:center;gap:12px;color:#0F1220;text-decoration:none"><img src="' + pic(id) + '" alt="" loading="lazy" style="width:52px;height:52px;flex:none;border-radius:16px;object-fit:cover' + (no ? ';filter:grayscale(1);opacity:.55' : '') + '"><span><b style="display:block;font-size:17px;line-height:22px">' + e.name + '</b><span style="font-size:14px;line-height:19px;color:#3B4258">' + esc(no || e.muscle) + '</span></span></a>' + (no ? '' : kgBox(id, kg, 'lift', S.hit[id]) + autoSwitch(id)) + '</section>';
+    }, a = all.filter(function (id) { return mine[id]; }), b = all.filter(function (id) { return !mine[id]; }), h = function (t) { return '<h2 style="padding:6px 6px 0;font-size:19px;line-height:25px;font-weight:700">' + t + '</h2>'; };
+    var top = c.kgBy === 'report' ? 'Your report says ' + num(c.maxKg) + ' kg at most.' : 'EasyFit never goes above your limit of ' + num(c.maxKg) + ' kg. <a href="#check" style="display:inline-block;padding:4px 0">Change my limit</a>';
+    return page(pageHead('#progress', 'My weights', 'Machines go up by 2.5 kg, dumbbells by 1 kg. You can also type a number.') + '<p style="flex:none;padding:14px 18px;border-radius:24px;background:#E3EBFD;font-size:16px;line-height:22px">' + top + '</p>' + (a.length ? h('My exercises') + a.map(row).join('') + h('All the others') : '') + b.map(row).join(''));
+  };
   screens.tutorial = function () {
     var e = P.BY[S.ex], fin = S.pose === 'finish', no = why(e.id), one = !!e.one, sv = !!S.saved[e.id];
     var card = function (title, steps) {
@@ -501,7 +533,7 @@ h1,h2,p{margin:0}
       (one ? '' : '<div role="group" aria-label="Position" style="position:absolute;left:60px;top:392px;width:270px;height:56px;padding:5px;border-radius:999px;display:flex;z-index:2;' + GL + 'background:rgba(255,255,255,.55)">' + seg('start', 'Start', !fin) + seg('finish', 'Finish', fin) + '</div>') +
       '<div style="position:relative;padding:28px 14px 40px;border-radius:36px 36px 0 0;background:#F3F6FD;box-shadow:0 -10px 30px rgba(18,48,166,.06);display:flex;flex-direction:column;gap:22px">' +
       '<div style="padding:0 6px"><h1 style="font-size:32px;line-height:37px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">' + e.about + '</p>' + (mine ? '<p style="margin-top:8px;font-size:17px;line-height:24px;font-weight:700">For you: ' + setsText(mine) + '</p>' : '') + '</div>' +
-      (no ? foot : ckCard('My settings', 'For example: seat 4, back 2. You see this during your workout.', '<label><span class="sr">My settings for ' + e.name + '</span><input data-note="' + e.id + '" type="text" autocomplete="off" maxlength="60" placeholder="Seat, handles, grip" value="' + esc(ST.notes[e.id] || '') + '" style="' + FIN + 'width:100%;font-size:17px"></label>')) +
+      (no ? foot : ckCard('My settings', 'For example: seat 4, back 2. You see this during your workout.', '<label><span class="sr">My settings for ' + e.name + '</span><input data-note="' + e.id + '" type="text" autocomplete="off" maxlength="60" placeholder="Seat, handles, grip" value="' + esc(ST.notes[e.id] || '') + '" style="' + FIN + 'width:100%;font-size:17px"></label>') + (e.kg && chk().status !== 'todo' ? ckCard('My weight', '', kgBox(e.id, kgNow(e.id), 'lift', S.hit[e.id]) + autoSwitch(e.id)) : '')) +
       '<div style="position:relative;' + (body ? 'height:148px' : 'padding:22px 24px') + ';flex:none;border-radius:34px;overflow:hidden;background:' + BLUE + '">' + (body ? '<img src="' + IMG + body + '" alt="" style="position:absolute;left:14px;top:14px;width:121px;height:318px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">' : '') +
       '<div style="' + (body ? 'position:absolute;left:152px;top:44px;width:194px;' : '') + 'color:#FFFFFF"><div style="font-size:16px;line-height:22px;color:rgba(255,255,255,.92)">Muscles</div><div style="margin-top:2px;font-size:20px;line-height:26px;font-weight:700">' + e.muscle + '</div></div></div>' +
       card('Get ready', e.setup) + card('Do the movement', e.steps) +
@@ -629,6 +661,13 @@ h1,h2,p{margin:0}
       '<div style="position:absolute;left:8px;top:182px;width:284px;height:62px;padding:0 8px 0 19px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;' + GL + '"><span style="font-size:16px;line-height:19px;font-weight:700">' + m.name + '</span>' +
       '<button type="button" data-act="swap" data-arg="' + id + '" class="tap" style="width:101px;height:46px;flex:none;font-size:16px;' + RED + '">Swap in</button></div></div>';
   }
+  /** The card with my weight. The app makes it, with the limits: the AI never sees a kg. */
+  function weightCardFor(m, i) {
+    var w = m.kg, e = P.BY[w.id]; if (why(w.id)) return '';
+    return '<section aria-label="My weight for ' + e.name + '" style="width:300px;flex:none;padding:12px 14px 14px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.08);display:flex;flex-direction:column;gap:10px"><div style="display:flex;align-items:center;gap:12px"><img src="' + pic(w.id) + '" alt="" style="width:56px;height:56px;flex:none;border-radius:20px;object-fit:cover"><span><b style="display:block;font-size:18px;line-height:23px">' + e.name + '</b><span style="font-size:15px;line-height:20px;color:#3B4258">' + (w.saved ? 'Before: ' : 'Now: ') + kgText(w.id, w.was) + '</span></span></div>' +
+      (w.saved ? '<p role="status" style="padding:0 4px;font-size:17px;line-height:23px;font-weight:700;color:#2456E6">Saved: ' + kgText(w.id, w.kg) + '</p>' : kgBox(w.id, w.kg, 'c' + i, w.hit) + redBtn('kgSave', 'Save my weight', String(i))) + '</section>';
+  }
+  function kgCard(w) { var was = kgNow(w.id), x = P.newKg(w, was, chk(), ST); return { id: w.id, was: was, kg: x.kg, hit: x.hit }; }
   function suggest() {
     var p = todayState() === 'plan' ? todayPlan().items.filter(function (i) { return P.BY[i.id].kind === 'machine'; })[0] : null;
     return (p ? ['The ' + P.BY[p.id].name.toLowerCase() + ' is busy'] : []).concat(['How heavy should I go?', 'How long should I rest?']);
@@ -636,7 +675,7 @@ h1,h2,p{margin:0}
   screens.coach = function () {
     var msgs = S.chat.map(function (m, i) {
       var live = S.typing && i === S.chat.length - 1;
-      return bubble(m.content || '…', m.role === 'user', m.error ? 'background:#FFE8A3;' : '', live ? 'live' : '') + (m.swap ? swapCard(m.swap) : '') +
+      return bubble(m.content || '…', m.role === 'user', m.error ? 'background:#FFE8A3;' : '', live ? 'live' : '') + (m.swap ? swapCard(m.swap) : '') + (m.kg ? weightCardFor(m, i) : '') +
         (m.link ? '<a href="' + m.link[0] + '" class="tap" style="align-self:flex-start;padding:0 22px;height:48px;flex:none;font-size:16px;' + RED + '">' + m.link[1] + '</a>' : '') +
         (m.login ? '<button type="button" data-act="toLogin" class="tap" style="align-self:flex-start;width:160px;height:48px;flex:none;font-size:16px;' + RED + '">Log in</button>' : '');
     }).join('');
@@ -670,7 +709,13 @@ h1,h2,p{margin:0}
     if (t && t.urgent) { r.content = 'Stop training now.\n\nIf this is happening now, call emergency services: 15 or 112 in France. If it is over, see a doctor before you train again.\n\nThis answer comes from EasyFit’s safety rules. Your message was not sent to the AI.'; r.error = true; return r; }
     if (c.status === 'todo') { r.content = (t ? 'I kept this message on your phone. ' : '') + 'First do your check-up, so I know which exercises are safe for you.'; r.link = ['#check', 'Start my check-up']; return r; }
     if (c.status === 'stop' || P.needsPhysio(ST.log, c, ST.physio)) { r.content = 'I can’t help with training right now. ' + (c.ask[0] || 'Two of your last workouts were too much. See a physio before you train again.'); r.link = c.status === 'stop' ? ['#result', 'See my check-up'] : ['#today', 'Open Today']; return r; }
-    if (!t) return null;
+    if (!t) {
+      var lw = liveWk(), wt = P.weightTalk(text, lw && !lw.kind ? lw.items[lw.i].id : '', (lw ? lw.items : st0() ).map(function (i) { return i.id; }).concat(Object.keys(ST.lift)));
+      if (!wt) return null;
+      var no = why(wt.id); r.kg = no ? null : kgCard(wt);
+      r.content = no ? P.BY[wt.id].name + ' is not for you right now. ' + no + '.' : r.kg.hit ? 'That is as high as it goes for now.' : 'Here is your weight for the ' + P.BY[wt.id].name.toLowerCase() + '. Check it, then save it.';
+      return r;
+    }
     var lines = ['I kept this message on your phone. This answer comes from your safety rules, not from the AI.'];
     t.areas.forEach(function (a) {
       var name = P.AREAS[a].toLowerCase();
@@ -683,15 +728,15 @@ h1,h2,p{margin:0}
     r.content = lines.join('\n\n'); r.link = ['#check', 'Update my check-up'];
     return r;
   }
+  function st0() { return todayState() === 'plan' ? todayPlan().items : []; }
   function resetTime() { var d = new Date(); d.setUTCHours(24, 0, 0, 0); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-  function cleanReply(t) { return t.replace(/\n?[ \t]*SWAP:[^\n]*\s*$/i, '').replace(/\n[ \t]*S(W(A(P)?)?)?:?\s*$/i, '').trim(); }
   function scrollChat() { var c = document.getElementById('chat'); if (c) c.scrollTop = c.scrollHeight; }
   function askCoach(text) {
     if (S.typing || !text) return;
     var own = localReply(text);
     if (own) { var d0 = document.getElementById('draft'); if (d0) d0.value = ''; S.chat.push({ role: 'user', content: text, local: true }, own); render('chat'); return; }
-    var history = S.chat.filter(function (m) { return !m.error && !m.local && m.content; }).map(function (m) { return { role: m.role, content: m.raw || m.content }; });
-    history.push({ role: 'user', content: text });
+    var history = S.chat.filter(function (m) { return !m.error && !m.local && m.content; }).map(function (m) { return { role: m.role, content: P.noKg(m.raw || m.content) }; });
+    history.push({ role: 'user', content: P.noKg(text) });
     S.chat.push({ role: 'user', content: text });
     var reply = { role: 'assistant', content: '' };
     S.chat.push(reply);
@@ -719,7 +764,7 @@ h1,h2,p{margin:0}
             if (S !== me) { rd.cancel(); throw left; }
             if (x.done) return full;
             full += dec.decode(x.value, { stream: true });
-            reply.raw = full; reply.content = cleanReply(full);
+            reply.raw = full; reply.content = P.readReply(full).text;
             var el = document.getElementById('live');
             if (el) { el.textContent = reply.content || '…'; scrollChat(); }
             return step();
@@ -728,15 +773,13 @@ h1,h2,p{margin:0}
         return step();
       })
       .then(function (full) {
-        var m = full.match(/SWAP:\s*([^\n]+?)\s*\.?\s*$/i);
-        if (m) {
-          var hit = P.EX.filter(function (x) { return x.name.toLowerCase() === m[1].trim().toLowerCase(); })[0];
-          if (hit && !why(hit.id)) reply.swap = hit.id;
-        }
+        var m = P.readReply(full);
+        if (m.swap && !why(m.swap)) reply.swap = m.swap;
+        if (m.weight && !why(m.weight.id)) reply.kg = kgCard(m.weight);
         // The AI only gets the safe list. If it still names something else, say so.
         var said = reply.content.toLowerCase(), no = P.EX.filter(function (x) { return why(x.id) && said.indexOf(x.name.toLowerCase()) >= 0; });
         if (no.length) reply.content += '\n\nEasyFit note: skip ' + no.map(function (x) { return x.name.toLowerCase(); }).join(' and ') + '. It is not on your safe list for now.';
-        if (!reply.content) reply.content = 'Sorry, I have no answer for that. Try asking another way.';
+        if (!reply.content) reply.content = reply.kg ? 'Here is your weight. Check it, then save it.' : 'Sorry, I have no answer for that. Try asking another way.';
       })
       .catch(function (err) {
         if (S !== me) return;
@@ -806,6 +849,7 @@ h1,h2,p{margin:0}
       '<div style="margin:14px 14px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">' + tile(log.length, 'workouts') + tile(log.filter(function (l) { return l.date >= monday; }).length, 'this week') + tile(dw == null ? (H.weight ? num(H.weight) + ' kg' : '–') : (dw > 0 ? '+' : dw < 0 ? '−' : '') + num(Math.abs(dw)) + ' kg', 'weight') + '</div>' +
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Achievements</h2><p style="margin-top:2px;font-size:15px;line-height:20px;color:#3B4258">' + (run > 1 ? run + ' weeks in a row. Keep going.' : 'Come back each week to win them.') + '</p><ul style="list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 8px">' + medals + '</ul></section>' +
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Sets this week</h2>' + (bars ? '<div style="margin-top:14px;display:flex;flex-direction:column;gap:14px">' + bars + '</div>' : '<p style="margin-top:6px;font-size:16px;line-height:22px;color:#3B4258">No sets yet this week.</p>') + '</section>' +
+      '<div style="margin:14px 14px 0">' + '<a href="#weights" class="tap" style="min-height:64px;padding:10px 20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);display:flex;align-items:center;gap:12px;color:#0F1220;text-decoration:none"><span style="flex:1"><b style="display:block;font-size:19px;line-height:24px">My weights</b><span style="font-size:15px;line-height:20px;color:#3B4258">What you lift on each exercise</span></span>' + icon('M9.5 5.5 16 12l-6.5 6.5', '#2456E6', 22, 2.4) + '</a></div>' +
       weightCard(card, day) +
       (past ? '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Last workouts</h2><ul style="list-style:none;margin:12px 0 0;padding:0">' + past + '</ul></section>' : '') +
       '</div>' + tabBar('progress') + '</div>';
@@ -1110,7 +1154,7 @@ h1,h2,p{margin:0}
   function write(k, v) { try { if (v) localStorage.setItem(ukey(k), JSON.stringify(v)); else localStorage.removeItem(ukey(k)); } catch (e) {} }
   function loadMe() {
     H = read('health', { goal: 'build', picks: ['Chest', 'Lats'], weight: null, height: null, age: null, exp: '', limitKg: 15, weights: [], scan: {}, report: { avoid: [] }, stops: [], stopsAnswered: false, surgery: '', surgeries: [], pain: '', pains: [] });
-    ST = read('training', { lift: {}, log: [], easier: false, hurt: {}, physio: '' });
+    ST = read('training', { lift: {}, log: [], easier: false, hurt: {}, physio: '' }); ST.fix = ST.fix || {};
     X = read('extra', { date: '', add: [] });
     WK = read('workout', {}); if (!WK.items) WK = null;
     MY = read('mine', { at: 'gym', gear: null, own: [] });
@@ -1176,10 +1220,11 @@ h1,h2,p{margin:0}
     if (!WK.items.length) { WK = null; saveWK(); return null; }
     if (WK.kind && WK.items[WK.i] !== cur) { WK.side = 0; pausePlay(); }
     WK.i = Math.max(0, Math.min(WK.items.indexOf(cur) >= 0 ? WK.items.indexOf(cur) : WK.i, WK.items.length - 1));
-    WK.items.forEach(function (i) { var e = P.BY[i.id], s = P.stepKg(e); if (i.kg) i.kg = Math.min(i.kg, Math.max(s, Math.floor(P.capKg(e, chk()) / s) * s)); });
+    WK.items.forEach(function (i) { if (i.kg) i.kg = Math.min(i.kg, topKg(i)); });
     return WK;
   }
-  function topKg(i) { var e = P.BY[i.id]; return Math.min(P.capKg(e, chk()), i.gentle ? i.base + P.stepKg(e) : 999); }
+  function topKg(i) { return P.limit(i.id, chk(), ST).max; }
+  function newItemKg(i, kg) { i.kg = kg; }
   function withSets(i) { i.sd = []; i.base = i.kg; for (var k = 0; k < i.sets; k++) i.sd.push(false); return i; }
   function busy() { return !!(WK && WK.date === iso() && !WK.finish); }
   function startWorkout() { return busy() || begin(todayPlan()); }
@@ -1429,7 +1474,7 @@ h1,h2,p{margin:0}
       '<p style="font-size:15px;line-height:21px;color:#3B4258">Forgot it? Log out, then tap “Forgot my password”.</p></form></div></div>';
   };
 
-  var TITLES = { mine: 'My workouts', cardio: 'Cardio', stretch: 'Stretching', login: 'Log in', move: 'Your data', password: 'Change my password', goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Exercises', tutorial: 'Exercise', check: 'Check-up', result: 'Your check-up', rate: 'How was it?', workout: 'Workout', coach: 'Coach', progress: 'Progress', schedule: 'Schedule' };
+  var TITLES = { weights: 'My weights', mine: 'My workouts', cardio: 'Cardio', stretch: 'Stretching', login: 'Log in', move: 'Your data', password: 'Change my password', goal: 'Goal', body: 'Your body', today: 'Today', machines: 'Exercises', tutorial: 'Exercise', check: 'Check-up', result: 'Your check-up', rate: 'How was it?', workout: 'Workout', coach: 'Coach', progress: 'Progress', schedule: 'Schedule' };
   var phone = document.getElementById('phone'), view = document.getElementById('view'), panel = document.getElementById('panel'), toast = document.getElementById('toast');
   var current = null;
   function scr() { return view.firstElementChild; }
@@ -1551,6 +1596,10 @@ h1,h2,p{margin:0}
     if (it.sd.some(Boolean)) WK.gone = (WK.gone || []).concat([it]);
     WK.items.splice(WK.i, 1); WK.i = Math.max(0, Math.min(WK.i, WK.items.length - 1));
   }
+  function setKgBox(key, id, v) {
+    if (key === 'lift') { var x = saveKg(id, v); if (x) S.hit[id] = x.hit; return; }
+    var m = S.chat[+key.slice(1)].kg, y = P.setKg(id, v, chk(), ST); if (y) { m.kg = y.kg; m.hit = y.hit; }
+  }
   function reorder(l, a, b) { if (b < 0 || b >= l.length || a === b) return; l.splice(b, 0, l.splice(a, 1)[0]); }
   function ownNewItem(id) { var i = P.item(id, H, chk(), ST), e = P.BY[id]; return e.mins ? { id: id, mins: Math.max(e.mins, 5) } : e.kind === 'stretch' ? { id: id, sets: 1, secs: e.secs } : { id: id, sets: i.sets, reps: parseInt(i.reps, 10) || 10, rest: i.rest, secs: e.secs }; }
   function osStep(k, d, lo, hi) { var x = ownById(S.own).items[SH.i]; x[k] = Math.max(lo, Math.min(hi, (x[k] || 0) + d)); saveMY(); render(false); }
@@ -1570,6 +1619,12 @@ h1,h2,p{margin:0}
     gear: function () { openSheet('gear', { gear: (MY.gear || []).slice() }); return true; },
     gearPick: function (a) { if (a) toggle(SH.gear, a); else SH.gear = []; drawSheet(); return true; },
     gearOk: function () { MY.gear = SH.gear; saveMY(); closeSheet(function () { render(false); }); return true; },
+    kgStep: function (a) {
+      var p = a.match(/^(\w+)\.(.+)\.(-?1)$/), id = p[2], m = p[1] !== 'lift' && S.chat[+p[1].slice(1)].kg, s = P.stepKg(P.BY[id]), was = m ? m.kg : kgNow(id);
+      setKgBox(p[1], id, +p[3] > 0 ? was + s : was > s ? Math.max(s, was - s) : was);
+    },
+    kgSave: function (a) { var m = S.chat[+a].kg, x = saveKg(m.id, m.kg); if (x) { m.kg = x.kg; m.saved = true; m.hit = null; } render(false); return true; },
+    fixKg: function (a) { if (ST.fix[a]) delete ST.fix[a]; else ST.fix[a] = true; saveST(); },
     undo: function () { var u = UNDO; hideToast(); if (u) u(); },
     goWk: function () { return go('#workout'); },
     discard: function () { if (!SH || !SH.sure) { if (SH) { SH.sure = true; drawSheet(); } return true; } WK = null; saveWK(); closeSheet(function () { if (current === 'workout') location.hash = '#today'; else render(false); }); return true; },
@@ -1824,6 +1879,7 @@ h1,h2,p{margin:0}
     askCoach(t);
   });
   phone.addEventListener('change', function (e) {
+    if (e.target.dataset.kg) { var kp = e.target.dataset.kg, dot = kp.indexOf('.'); setKgBox(kp.slice(0, dot), kp.slice(dot + 1), e.target.value); morph.force = true; render(false); morph.force = false; return; }
     if (e.target.dataset.f) return typed(e.target);
     if (e.target.dataset.ses && e.target.value && SH) { SH.list[+e.target.dataset.ses].t = e.target.value; SH.dirty = true; drawSheet(); }
     if (e.target.dataset.pause != null && e.target.value && SH) SH.to = e.target.value;
