@@ -48,3 +48,14 @@ test('today\'s free messages are used up', async () => {
   fake(() => new Response('{}', { status: 429 }));
   assert.equal((await (await ask(good)).json()).error, 'busy');
 });
+
+test('a wrong key or account is said clearly, and a copied space does no harm', async () => {
+  const say = async (body, status) => { fake(() => new Response(body, { status })); return (await (await ask(good)).json()).error; };
+  assert.equal(await say('{"errors":[{"code":10000,"message":"Authentication error"}]}', 401), 'ai_key');
+  assert.equal(await say('{"errors":[{"code":7003,"message":"Could not route"}]}', 404), 'ai_account');
+  assert.equal(await say('{}', 500), 'failed');
+  process.env.CLOUDFLARE_ACCOUNT_ID = ' acc\n'; process.env.CLOUDFLARE_API_TOKEN = 'tok ';
+  fake(() => sse(['Hi']));
+  assert.equal(await (await ask(good)).text(), 'Hi');
+  assert.match(sent.url, /accounts\/acc\/ai/); assert.equal(sent.headers.authorization, 'Bearer tok');
+});
