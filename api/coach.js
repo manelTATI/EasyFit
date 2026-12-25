@@ -5,6 +5,7 @@
 //   { messages: [{ role: 'user' | 'assistant', content: string }],
 //     context?: { goal?, muscles?, machines?: string[], plan?, now?, next? } }
 //   → the reply as a plain text stream. When the coach suggests another exercise, its last line is "SWAP: <exercise>".
+//     When the person wants more or less weight, it is "WEIGHT: <exercise> UP" or "DOWN": the app makes the numbers.
 // machines is the list that is safe for this person: the app's own rules (plan.js) choose it, never the AI.
 // Surgery, pain and check-up results are not part of this: the app keeps them on the phone.
 // When accounts are set up (SUPABASE_URL and SUPABASE_ANON_KEY in Vercel), only logged-in people can use it,
@@ -29,6 +30,9 @@ const prompt = (machines) => `You are the coach inside EasyFit, a gym app.
   If they ask for one that is not on the list, say it is not in their plan for now and offer one that is.
 - If a machine is busy or the person wants another exercise, pick the best one from the list for the same muscles,
   say why in one line, and end your answer with a last line exactly like: SWAP: ${machines[0]}
+- If the person clearly wants more or less weight on one exercise from the list, say in one short line that the app shows
+  a card to change it, and end your answer with a last line exactly like: WEIGHT: ${machines[0]} UP
+  or: WEIGHT: ${machines[0]} DOWN. Never write both a SWAP and a WEIGHT line.
 - Never name a weight in kg or pounds, even if they ask for a number. If they ask how heavy to go, say to use the weight
   shown in their EasyFit workout, that it should feel steady with good form, and to go lighter if it does not.
   Never tell them to go above the weight EasyFit shows.
@@ -97,7 +101,7 @@ export async function POST(request) {
   const messages = raw
     .map((m) => {
       const role = m && m.role;
-      const content = clip(m && m.content).trim();
+      const content = globalThis.EasyPlan.noKg(clip(m && m.content)).trim(); // no kilos to the AI
       return (role === 'user' || role === 'assistant') && content ? { role, content } : null;
     })
     .filter(Boolean);

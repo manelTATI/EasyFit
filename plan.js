@@ -456,7 +456,7 @@ globalThis.EasyPlan = (function () {
    * caps: the most load each area may get (0 to 3). why: short reasons to show. ask: what to do next.
    */
   function check(h, now) {
-    var out = { status: 'ok', caps: {}, moves: {}, maxKg: 15, why: [], ask: [], limited: false, baseline: 0, areas: [] };
+    var out = { status: 'ok', caps: {}, moves: {}, maxKg: 15, kgBy: 'mine', why: [], ask: [], limited: false, baseline: 0, areas: [] };
     if (missing(h)) { out.status = 'todo'; return out; }
     now = now || new Date();
     var stop = function (why, ask) { out.status = 'stop'; out.why.push(why); if (ask && out.ask.indexOf(ask) < 0) out.ask.push(ask); };
@@ -500,7 +500,7 @@ globalThis.EasyPlan = (function () {
     (rep.avoid || []).forEach(function (m) { if (MOVES[m]) { out.moves[m] = true; out.limited = true; } });
     if ((rep.avoid || []).length) out.why.push('Your report says to avoid: ' + rep.avoid.filter(function (m) { return MOVES[m]; }).map(function (m) { return lower(MOVES[m]); }).join(', ') + '.');
     if (h.limitKg > 0) out.maxKg = +h.limitKg;
-    if (rep.maxKg > 0) { out.maxKg = Math.min(out.maxKg, +rep.maxKg); out.why.push('Your report says ' + rep.maxKg + ' kg at most.'); }
+    if (rep.maxKg > 0) { if (+rep.maxKg <= out.maxKg) out.kgBy = 'report'; out.maxKg = Math.min(out.maxKg, +rep.maxKg); out.why.push('Your report says ' + rep.maxKg + ' kg at most.'); }
     if (h.age >= 65) { out.older = true; out.why.push('Fewer sets and longer rest to start gently.'); }
     if (out.status !== 'stop' && out.limited) out.status = 'adapted';
     return out;
@@ -529,6 +529,33 @@ globalThis.EasyPlan = (function () {
   function capKg(e, c) { return e.two ? c.maxKg / 2 : c.maxKg; }
   function roundKg(x, e) { var s = e ? stepKg(e) : 2.5; return Math.floor(x / s + 1e-6) * s; }
   function firstKg(id, c) { var e = BY[id], soft = e.kind === 'dumbbell' ? Math.floor(e.kg / 2) : 5; return !e.kg ? 0 : Math.max(stepKg(e), Math.min(gentle(id, c) ? soft : e.kg, roundKg(capKg(e, c), e))); }
+  /** The last weight that went well: not after a workout that was too much, too hard, or still without an answer about the next day. */
+  function lastGood(id, log) {
+    for (var i = (log || []).length - 1; i >= 0; i--) {
+      var l = log[i], x = l.bad || l.feel === 'hard' || l.next === 'worse' || l.ask && !l.next ? null : l.items.filter(function (y) { return y.id === id && y.kg && y.done; })[0];
+      if (x) return x.kg;
+    }
+    return 0;
+  }
+  /**
+   * The heaviest weight for this exercise now (for one hand with two dumbbells), and why:
+   * 'report' (from the report), 'mine' (the limit in the check-up) or 'gentle' (one step above the last weight that went well).
+   * Every weight goes through here: typed, tapped, from the coach or by itself.
+   */
+  function limit(id, c, st) {
+    var e = BY[id], max = Math.max(stepKg(e), Math.floor(capKg(e, c) * 4) / 4), soft = gentle(id, c) ? (lastGood(id, st && st.log) || firstKg(id, c)) + stepKg(e) : Infinity;
+    return soft < max ? { max: soft, by: 'gentle' } : { max: max, by: c.kgBy };
+  }
+  /** A weight somebody typed ('12,5' is fine): { kg, hit } where hit is the limit that stopped it. null when it is not a number. */
+  function setKg(id, v, c, st) {
+    var x = parseFloat(String(v).replace(',', '.')), l = limit(id, c, st);
+    if (!(x > 0)) return null;
+    return x > l.max ? { kg: l.max, hit: l } : { kg: Math.max(.5, Math.round(x * 4) / 4), hit: null };
+  }
+  function limitText(l, e) {
+    if (l.by === 'gentle') return 'One small step at a time here: ' + l.max + ' kg is the most for now.';
+    return 'Your limit is ' + (e.two ? l.max * 2 + ' kg, so ' + l.max + ' kg in each hand' : l.max + ' kg') + (l.by === 'report' ? ', from your report.' : '. You can change it in your check-up.');
+  }
   function rhythm(h, c, st) {
     var g = { build: ['8-12', 90], lose: ['10-15', 60], strong: ['6-8', 150], fit: ['12-15', 60] }[h.goal] || ['8-12', 90];
     var reps = g[0], rest = g[1], sets = h.exp === 'new' ? 2 : 3;
@@ -542,7 +569,8 @@ globalThis.EasyPlan = (function () {
     var e = BY[id], r = rhythm(h, c, st), soft = gentle(id, c);
     if (e.mins) return { id: id, sets: 1, mins: more || e.mins, kg: 0, reps: 'Easy pace', rest: 0 };
     if (e.kind === 'stretch') return { id: id, sets: more || 1, secs: e.secs, sides: e.sides || 1, kg: 0, reps: e.secs + ' s', rest: 0, gentle: soft };
-    var kg = e.kg ? Math.max(stepKg(e), Math.min(((st && st.lift) || {})[id] || firstKg(id, c), roundKg(capKg(e, c), e))) : 0;
+    var kg = e.kg ? ((st && st.lift) || {})[id] || firstKg(id, c) : 0, top = e.kg && limit(id, c, st).max;
+    if (kg > top) kg = Math.max(stepKg(e), roundKg(top, e)); // above the limit: a weight that is on the rack
     var sets = r.sets;
     if (!soft && !c.limited && !(st && st.easier) && (h.picks || []).some(function (p) { return e.picks.indexOf(p) >= 0; })) sets = Math.min(4, sets + 1);
     var out = { id: id, sets: sets, kg: kg, reps: e.secs ? e.secs + ' s' : e.kg ? r.reps : '10-12', rest: r.rest, gentle: soft };
@@ -650,7 +678,7 @@ globalThis.EasyPlan = (function () {
       var e = BY[i.id], s = e && stepKg(e);
       if (!e || !e.kg || !i.kg) return;
       if (bad || entry.feel === 'hard' && c.limited) lift[i.id] = Math.max(s, i.kg - s);
-      else if (entry.feel === 'easy' && i.done >= i.sets) lift[i.id] = Math.max(i.kg, Math.min(i.kg + s, roundKg(capKg(e, c), e)));
+      else if (entry.feel === 'easy' && i.done >= i.sets && !(st.fix && st.fix[i.id])) lift[i.id] = Math.max(i.kg, Math.min(i.kg + s, roundKg(capKg(e, c), e)));
       else lift[i.id] = i.kg;
     });
     return { lift: lift, easier: bad };
@@ -914,7 +942,7 @@ globalThis.EasyPlan = (function () {
           pain: yn(h.pain), pains: list(h.pains, function (x) { return { area: must(one(areas))(x.area), score: must(num(0, 10))(x.score) }; }), painOn: date(h.painOn), days: h.days === true
         },
         training: {
-          lift: map(t.lift, ids, kg), easier: t.easier === true, hurt: map(t.hurt, ids, must(date)), physio: date(t.physio),
+          lift: map(t.lift, ids, kg), easier: t.easier === true, fix: map(t.fix, ids, function (v) { return v === true ? v : bad(); }), hurt: map(t.hurt, ids, must(date)), physio: date(t.physio),
           badges: map(t.badges, badges([]).map(function (b) { return b.id; }), must(date)), notes: map(t.notes, ids, text(60)),
           log: list(t.log, function (l) {
             var e = {
@@ -987,6 +1015,7 @@ globalThis.EasyPlan = (function () {
     t.lift = pick(a.lift, b.lift, Math.min);
     t.hurt = pick(a.hurt, b.hurt, late);
     t.notes = pick(a.notes, b.notes, function (x) { return x; });
+    t.fix = Object.assign({}, b.fix, a.fix);
     t.badges = pick(a.badges, b.badges, early);
     t.easier = !!(a.easier || b.easier);
     // A physio visit clears earlier warnings: only when both know about one.
@@ -1005,6 +1034,58 @@ globalThis.EasyPlan = (function () {
     back: /\bback\b|spine|\bdisc\b|sciatic|lumbar|scolio|\bdos\b|lombaire|hernie discale|herniated|ظهر/, hip: /\bhips?\b|hanche|ورك/, knee: /knee|\bacl\b|menisc|genou|ركب/,
     ankle: /ankle|\bfoot\b|\bfeet\b|achilles|cheville|\bpieds?\b|كاحل/, belly: /belly|abdom|stomach|c-section|cesarienne|ventre|بطن/, chest: /heart|cardiaque|coeur|قلب/
   };
+  // ---- "The leg press is too easy": weights are for the app, not for the AI --------------------------
+  var ALIAS = {
+    'chest-press': /developpe (machine|assis|couche)|presse (a |des |pour les )?(pecs|pectoraux|poitrine)/, 'chest-fly': /pec ?deck|butterfly|ecarte/, 'lat-pulldown': /pull ?down|tirage (vertical|poitrine|haut)|poulie haute/,
+    'seated-row': /tirage (horizontal|assis)|rameur assis|rowing( assis)?\b/, 'supported-row': /tirage (appui|soutenu)|rowing (appui|soutenu)/, 'shoulder-press': /developpe epaules?|presse (a |des )?epaules?|military press/,
+    'rear-fly': /rear (delt|fly)|oiseau|arriere d.epaules?/, 'biceps-curl': /curl (biceps|machine)|biceps/, 'triceps-pushdown': /push ?down|triceps|extension (des )?triceps/, 'leg-press': /presse( a| aux| des)? (cuisses?|jambes?)|\bla presse\b/,
+    'leg-extension': /extensions? (de |des )?(jambes?|cuisses?|quadriceps)|leg extensions?/, 'leg-curl': /curl (jambes?|ischios?)|ischios?|hamstring curl/, 'hip-abduction': /abduct(ion|eurs?)|hip opener/, 'seated-calf': /calf|calves|mollets?/,
+    'pallof-press': /pallof|core press/, 'db-floor-press': /floor press|developpe (au )?sol/, 'db-row': /rowing (haltere|un bras)|one.arm row/, 'db-curl': /curl (avec )?halteres?/, 'db-side-raise': /side raise|lateral raise|elevations? laterales?/, 'db-goblet-squat': /goblet|squat/
+  };
+  var NOUN = { row: /\brows?\b|\btirage\b/, curl: /\bcurls?\b/, press: /\bpress(e)?\b|\bdeveloppe\b/, fly: /\bfl(y|ies)\b/, raise: /\braises?\b/ };
+  /** Which exercise with a weight the message names. prefer: ids to choose first when a word fits more than one ("the row"). */
+  function namedIn(t, prefer) {
+    var full = EX.filter(function (e) { return t.indexOf(lower(e.name)) >= 0; }).sort(function (a, b) { return b.name.length - a.name.length; })[0], l, k, first = function (l) { return (prefer || []).filter(function (id) { return l.indexOf(id) >= 0; })[0] || l[0]; };
+    if (full) return { id: full.id, words: lower(full.name) };
+    l = Object.keys(ALIAS).filter(function (id) { return ALIAS[id].test(t); });
+    if (l.length) { l.sort(function (a, b) { return t.match(ALIAS[b])[0].length - t.match(ALIAS[a])[0].length; }); k = t.match(ALIAS[l[0]])[0]; return { id: l.length > 1 && t.match(ALIAS[l[1]])[0].length === k.length ? first(l) : l[0], words: k }; }
+    for (k in NOUN) if (NOUN[k].test(t)) { l = EX.filter(function (e) { return e.kg && lower(e.name).split(' ').indexOf(k) >= 0; }).map(function (e) { return e.id; }); return { id: first(l), words: t.match(NOUN[k])[0] }; }
+    return null;
+  }
+  var UP = /too (easy|light)|more weight|heavier|\bincrease|(go|move|put it|turn it) up|add (some |more )?(weight|kg|kilos)|trop (facile|leger|legere)|plus (lourde?s?|de poids|de kg|de kilos)|augmente|ajoute|\bmonte/;
+  var DOWN = /too (heavy|hard|difficult|much weight)|less weight|lighter|\breduce|decrease|(go|move|put it|turn it) down|lower the|trop (lourde?|dure?|difficile|de poids)|moins (lourde?|de poids|dure?|de kg)|plus (leger|legere)|\bbaisse|diminue|reduis|\bdescend/;
+  var PUT = /\b(put|set|make|change|use|mets|met|mettre|mettez|regle|passe|passer|je veux|i want|switch)\b/;
+  /**
+   * A message about the weight of one exercise: { id, dir: 'up' | 'down' | 'set', kg }. Otherwise null, and the AI may answer.
+   * now: the exercise in progress, or ''.
+   */
+  function weightTalk(text, now, prefer) {
+    var t = plain(text), hit = namedIn(t, prefer), id = hit ? hit.id : now, e = BY[id], rest, n, dir;
+    if (!e || !e.kg) return null;
+    rest = hit ? t.replace(hit.words, ' ') : t;
+    if (/\b(not|n't|isn't|pas|jamais|never)\b[^.!?]{0,12}(too|trop|heav|light|easy|more|plus|lourd|facile)/.test(rest)) return null;
+    n = rest.match(/(\d+(?:[.,]\d+)?)\s*(kg|kgs|kilos?|kilogram\w*)\b/) || PUT.test(rest) && rest.match(/(?:\bat|\bto|\bon|\ba|\bsur|=)\s*(\d+(?:[.,]\d+)?)(?!\s*(?:[.,]?\d|reps?|sets?|x|min|s\b|sec|times|fois|series?|%|days?|jours?|weeks?))/);
+    n = n && parseFloat(n[1].replace(',', '.'));
+    if (n && n < 500 && PUT.test(rest)) return { id: id, dir: 'set', kg: n };
+    dir = UP.test(rest) ? 'up' : DOWN.test(rest) ? 'down' : '';
+    if (dir) return { id: id, dir: dir };
+    return n && n < 500 && !/\?/.test(rest) && hit ? { id: id, dir: 'set', kg: n } : null;
+  }
+  /** What a weight card starts with. */
+  function newKg(w, kg, c, st) {
+    var s = stepKg(BY[w.id]), x = setKg(w.id, w.dir === 'set' ? w.kg : w.dir === 'up' ? kg + s : Math.max(Math.min(s, kg), kg - s), c, st);
+    return x;
+  }
+  /** Kilos never go to the AI, also not the ones somebody types in the chat. */
+  function noKg(text) { return String(text).replace(/\d+(?:[.,]\d+)?\s*(kgs?|kilos?|kilograms?|kilogrammes?|lbs?|pounds?|livres?)\b/gi, 'some $1'); }
+  /** The AI's answer without its last command line, and what that line asks for. Works while the answer is still arriving. */
+  function readReply(full) {
+    var out = { text: '', swap: '', weight: null }, by = function (n) { n = n.trim().replace(/\.$/, '').toLowerCase(); return (EX.filter(function (e) { return e.name.toLowerCase() === n; })[0] || {}).id || ''; };
+    var s = full.match(/SWAP:[ \t]*([^\n]+?)\s*$/i), w = full.match(/WEIGHT:[ \t]*([^\n]+?)[ \t]+(UP|DOWN)\s*\.?\s*$/i);
+    if (w) { w = { id: by(w[1]), dir: w[2].toLowerCase() }; if (w.id && BY[w.id].kg) out.weight = w; } else if (s) out.swap = by(s[1]);
+    out.text = full.replace(/[ \t]*\b(SWAP|WEIGHT):[^\n]*/g, '').replace(/^[ \t]*(swap|weight):[^\n]*/gim, '').replace(/(^|\n)[ \t]*(S(W(AP?)?)?|W(E(I(G(HT?)?)?)?)?)\s*$/, '').trim();
+    return out;
+  }
   /** null when the message can go to the AI. Otherwise { urgent, areas }. */
   function healthTalk(text) {
     var t = plain(text), urgent = URGENT.test(t);
@@ -1018,6 +1099,7 @@ globalThis.EasyPlan = (function () {
     own: own, OWN_MAX: OWN_MAX, OWN_ITEMS: OWN_ITEMS, shorter: shorter, waiting: waiting, dayState: dayState, day: day, dateOf: dateOf, plus: plus, weekday: weekday,
     schedule: schedule, dayPlan: dayPlan, doneOn: doneOn, setDay: setDay, moveTo: moveTo, copyDay: copyDay, listOn: listOn, clearWeek: clearWeek, setDays: setDays, dropOwn: dropOwn, pause: pause, unpause: unpause, pausedOn: pausedOn,
     clashes: clashes, newClash: newClash, nextFree: nextFree, weekTips: weekTips, missed: missed, moments: moments, calendar: calendar,
-    tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, join: join, healthTalk: healthTalk
+    tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, join: join, healthTalk: healthTalk,
+    limit: limit, limitText: limitText, lastGood: lastGood, setKg: setKg, weightTalk: weightTalk, newKg: newKg, noKg: noKg, readReply: readReply
   };
 })();
