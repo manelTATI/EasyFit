@@ -25,6 +25,10 @@ body{background:#DCE4F7;font-family:-apple-system,'SF Pro Text',system-ui,Roboto
 .row{transition:background-color .2s}.row.done{animation:pop .3s cubic-bezier(.34,1.56,.64,1)}
 @keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:none}}
 @media (prefers-reduced-motion:reduce){.row.done{animation:none}.knob{transition:none}}
+.grow{transform-origin:0 144px;animation:grow .35s cubic-bezier(.34,1.3,.64,1)}@keyframes grow{from{transform:scaleY(0)}}
+.spread{transform-origin:95px 88px;animation:spread .35s cubic-bezier(.34,1.3,.64,1)}@keyframes spread{from{transform:scale(0)}}
+.flame{animation:flame .35s cubic-bezier(.34,1.56,.64,1)}@keyframes flame{from{transform:scale(.6)}}
+@media (prefers-reduced-motion:reduce){.grow,.spread,.flame{animation:none}}
 .knob{transition:transform .25s cubic-bezier(.34,1.4,.64,1)}
 .duo{display:flex;gap:8px}.duo>*{flex:1 1 0!important;min-width:0;padding-left:8px!important;padding-right:8px!important}
 #clock,.tn{font-variant-numeric:tabular-nums}
@@ -79,7 +83,7 @@ h1,h2,p{margin:0}
   var RED = 'background:#D92316;color:#FFFFFF;font-weight:700;display:flex;align-items:center;justify-content:center;text-decoration:none;border:0;border-radius:999px;';
 
   // What is on the screen now. A new person on this phone gets a new one, so nothing from the last person stays.
-  function freshS() { return { mode: 'muscle', filter: 'All', q: '', act: '', mins: 10, str: [], msg: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, hit: {}, chat: [], typing: false, pw: { cur: '', next: '', busy: false, msg: '' } }; }
+  function freshS() { return { mode: 'muscle', filter: 'All', q: '', act: '', mins: 10, str: [], msg: '', pose: 'finish', ex: 'lat-pulldown', saved: {}, hit: {}, tab: 'how', metric: 'kg', bar: 'n', cal: 0, calDay: '', chat: [], typing: false, pw: { cur: '', next: '', busy: false, msg: '' } }; }
   var S = freshS();
   var PICKS = ['Chest', 'Lats', 'Biceps', 'Abs'];
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -512,6 +516,45 @@ h1,h2,p{margin:0}
     var top = c.kgBy === 'report' ? 'Your report says ' + num(c.maxKg) + ' kg at most.' : 'EasyFit never goes above your limit of ' + num(c.maxKg) + ' kg. <a href="#check" style="display:inline-block;padding:4px 0">Change my limit</a>';
     return page(pageHead('#progress', 'My weights', 'Machines go up by 2.5 kg, dumbbells by 1 kg. You can also type a number.') + '<p style="flex:none;padding:14px 18px;border-radius:24px;background:#E3EBFD;font-size:16px;line-height:22px">' + top + '</p>' + (a.length ? h('My exercises') + a.map(row).join('') + h('All the others') : '') + b.map(row).join(''));
   };
+  // ---- Charts: one color, the numbers always readable without it ----
+  function segs(act, list, on, label) { return '<div role="group" aria-label="' + label + '" style="flex:none;height:52px;padding:4px;border-radius:999px;display:flex;background:#E3EBFD">' + list.map(function (x) { return '<button type="button" data-act="' + act + '" data-arg="' + x[0] + '" aria-pressed="' + (on === x[0]) + '" class="tap" style="flex:1;min-width:0;height:44px;padding:0 4px;border:0;border-radius:999px;font-size:15px;line-height:17px;font-weight:600;color:#0F1220;background:' + (on === x[0] ? '#FFFFFF' : 'transparent') + ';box-shadow:' + (on === x[0] ? '0 4px 12px rgba(18,48,166,.14)' : 'none') + '">' + x[1] + '</button>'; }).join('') + '</div>'; }
+  function shortDay(d) { return P.dateOf(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+  /** A line over time. Tap or move over it to read a point. */
+  function lineChart(pts, label, unit) {
+    var v = pts.map(function (x) { return x.v; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), one = pts.length < 2, r = function (n) { return num(Math.round(n * 10) / 10); };
+    var a = +P.dateOf(pts[0].d), z = +P.dateOf(pts[pts.length - 1].d), X = function (d) { return one ? 175 : 44 + (P.dateOf(d) - a) / (z - a) * 262; }, Y = function (n) { return hi === lo ? 75 : 130 - (n - lo) / (hi - lo) * 110; }, last = pts[pts.length - 1];
+    var xy = pts.map(function (x) { return [X(x.d).toFixed(1), Y(x.v).toFixed(1)]; }), grid = hi === lo ? [lo] : [lo, (lo + hi) / 2, hi];
+    return '<p id="chartRead" class="tn" aria-live="polite" style="font-size:17px;line-height:23px"><b>' + last.text + '</b> on ' + shortDay(last.d) + '</p>' +
+      '<svg data-chart="' + esc(JSON.stringify(pts.map(function (x, i) { return [xy[i][0], xy[i][1], x.text + '|' + shortDay(x.d)]; }))) + '" viewBox="0 0 322 160" role="img" aria-label="' + label + ': ' + pts.slice(-12).map(function (x) { return shortDay(x.d) + ' ' + x.text; }).join(', ') + '" style="display:block;width:100%;touch-action:pan-y">' +
+      grid.map(function (g) { return '<line x1="40" x2="318" y1="' + Y(g).toFixed(1) + '" y2="' + Y(g).toFixed(1) + '" stroke="#E3EBFD" stroke-width="1"></line><text x="34" y="' + (Y(g) + 4).toFixed(1) + '" text-anchor="end" font-size="12" fill="#3B4258">' + r(g) + '</text>'; }).join('') +
+      (one ? '' : '<path class="line" d="' + xy.map(function (q, i) { return (i ? 'L' : 'M') + q.join(' '); }).join(' ') + '" fill="none" stroke="#2456E6" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path>') +
+      (pts.length < 13 ? xy.map(function (q) { return '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="4" fill="#2456E6" stroke="#FFFFFF" stroke-width="2"></circle>'; }).join('') : '') +
+      '<circle id="chartDot" cx="' + xy[xy.length - 1][0] + '" cy="' + xy[xy.length - 1][1] + '" r="7" fill="#2456E6" stroke="#FFFFFF" stroke-width="3"></circle><text x="44" y="156" font-size="12" fill="#3B4258">' + (one ? '' : shortDay(pts[0].d)) + '</text><text x="' + (one ? 175 : 318) + '" y="156" text-anchor="' + (one ? 'middle' : 'end') + '" font-size="12" fill="#3B4258">' + shortDay(last.d) + '</text></svg>' + (unit ? '<p style="font-size:13px;line-height:18px;color:#3B4258">' + unit + '</p>' : '');
+  }
+  function readChart(e) {
+    var s = e.target.closest && e.target.closest('[data-chart]'); if (!s) return;
+    var b = s.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 322, l = JSON.parse(s.dataset.chart), n = l.reduce(function (m, q) { return Math.abs(q[0] - x) < Math.abs(m[0] - x) ? q : m; }), t = n[2].split('|');
+    var d = document.getElementById('chartDot'); d.setAttribute('cx', n[0]); d.setAttribute('cy', n[1]);
+    document.getElementById('chartRead').innerHTML = '<b>' + esc(t[0]) + '</b> on ' + esc(t[1]);
+  }
+  function whiteCard(title, body) { return '<section style="flex:none;padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);display:flex;flex-direction:column;gap:12px">' + (title ? '<h2 style="font-size:21px;line-height:25px;font-weight:700">' + title + '</h2>' : '') + body + '</section>'; }
+  function soft(t) { return '<p style="font-size:16px;line-height:23px;color:#3B4258">' + t + '</p>'; }
+  function exProgress(e) {
+    var log = ST.log, kinds = e.mins ? [['mins', 'Minutes']] : e.kg ? [['kg', 'Heaviest'], ['set', 'Best set'], ['max', 'Estimated max']] : [['reps', e.secs ? 'Longest hold' : 'Most reps']], k = kinds.some(function (x) { return x[0] === S.metric; }) ? S.metric : kinds[0][0];
+    var pts = P.series(e.id, log, k), name = { kg: 'Heaviest weight', set: 'Best set', max: 'Estimated one rep max', mins: 'Minutes', reps: kinds[0][1] }[k];
+    var body = pts.length ? lineChart(pts, name, (k === 'set' ? 'The scale is kg × reps.' : e.two ? 'kg in each hand.' : '') + (pts.length < 2 ? ' The line starts after your next workout.' : ''))
+      : soft(P.history(e.id, log).length && k !== 'kg' ? 'Your older workouts have no ' + (e.secs ? 'seconds' : 'reps') + ' saved' + (k === 'max' ? ', or only sets of more than 12 reps' : '') + '. This chart starts after your next workout with this exercise.' : 'Nothing here yet. This chart starts after your first workout with this exercise.');
+    return whiteCard(name, (kinds.length > 1 ? segs('metric', kinds, k, 'Chart') : '') + body + (k === 'max' ? soft('<b>Estimated.</b> This is a calculation. Do not try it.') : ''));
+  }
+  function setLine(id, s) { var e = P.BY[id]; return (e.kg ? num(s.kg) + ' kg × ' : '') + (s.reps ? s.reps + (e.secs ? ' s' : e.kg ? '' : ' reps') : '–'); }
+  function exHistory(e) {
+    var l = P.history(e.id, ST.log).slice(-60).reverse();
+    if (!l.length) return whiteCard('History', soft('Nothing here yet. Each workout with this exercise appears here, with its sets.'));
+    return l.map(function (x) {
+      var n = 0, old = !x.list, li = function (a, b) { return '<li style="display:flex;gap:12px;font-size:16px;line-height:24px"><span style="width:76px;color:#3B4258">' + a + '</span><b class="tn">' + b + '</b></li>'; };
+      return '<section style="flex:none;padding:16px 20px;border-radius:28px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06)"><h2 style="font-size:17px;line-height:23px;font-weight:700">' + P.dateOf(x.date).toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' }) + '</h2><ul style="list-style:none;margin:6px 0 0;padding:0">' + (x.mins ? li('Time', x.mins + ' min') : old ? li(x.done + (x.done === 1 ? ' set' : ' sets'), x.kg ? num(x.kg) + ' kg' : 'Done') : x.list.map(function (s) { return li(s.w ? 'Warm-up' : 'Set ' + (++n), setLine(e.id, s)); }).join('')) + '</ul></section>';
+    }).join('');
+  }
   screens.tutorial = function () {
     var e = P.BY[S.ex], fin = S.pose === 'finish', no = why(e.id), one = !!e.one, sv = !!S.saved[e.id];
     var card = function (title, steps) {
@@ -535,14 +578,15 @@ h1,h2,p{margin:0}
       '<button type="button" data-act="save" aria-pressed="' + sv + '" aria-label="Save exercise" class="tap" style="position:absolute;left:326px;top:56px;width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;' + GL + '"><svg width="22" height="22" viewBox="0 0 24 24" fill="' + (sv ? '#0F1220' : 'none') + '" stroke="#0F1220" stroke-width="2.1" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v16l-5-4-5 4z"></path></svg></button>' +
       (one ? '' : '<div role="group" aria-label="Position" style="position:absolute;left:60px;top:392px;width:270px;height:56px;padding:5px;border-radius:999px;display:flex;z-index:2;' + GL + 'background:rgba(255,255,255,.55)">' + seg('start', 'Start', !fin) + seg('finish', 'Finish', fin) + '</div>') +
       '<div style="position:relative;padding:28px 14px 40px;border-radius:36px 36px 0 0;background:#F3F6FD;box-shadow:0 -10px 30px rgba(18,48,166,.06);display:flex;flex-direction:column;gap:22px">' +
-      '<div style="padding:0 6px"><h1 style="font-size:32px;line-height:37px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">' + e.about + '</p>' + (mine ? '<p style="margin-top:8px;font-size:17px;line-height:24px;font-weight:700">For you: ' + setsText(mine) + '</p>' : '') + '</div>' +
+      '<div style="padding:0 6px"><h1 style="font-size:32px;line-height:37px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#3B4258">' + e.about + '</p>' + (mine ? '<p style="margin-top:8px;font-size:17px;line-height:24px;font-weight:700">For you: ' + setsText(mine) + '</p>' : '') + '</div>' + segs('exTab', [['how', 'How to'], ['prog', 'My progress'], ['hist', 'History']], S.tab, 'Page') +
+      (S.tab === 'prog' ? (no ? foot : '') + exProgress(e) + (no ? '' : foot) : S.tab === 'hist' ? (no ? foot : '') + exHistory(e) :
       (no ? foot : ckCard('My settings', 'For example: seat 4, back 2. You see this during your workout.', '<label><span class="sr">My settings for ' + e.name + '</span><input data-note="' + e.id + '" type="text" autocomplete="off" maxlength="60" placeholder="Seat, handles, grip" value="' + esc(ST.notes[e.id] || '') + '" style="' + FIN + 'width:100%;font-size:17px"></label>') + (e.kg && chk().status !== 'todo' ? ckCard('My weight', '', kgBox(e.id, kgNow(e.id), 'lift', S.hit[e.id]) + autoSwitch(e.id)) : '')) +
       '<div style="position:relative;' + (body ? 'height:148px' : 'padding:22px 24px') + ';flex:none;border-radius:34px;overflow:hidden;background:' + BLUE + '">' + (body ? '<img src="' + IMG + body + '" alt="" style="position:absolute;left:14px;top:14px;width:121px;height:318px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">' : '') +
       '<div style="' + (body ? 'position:absolute;left:152px;top:44px;width:194px;' : '') + 'color:#FFFFFF"><div style="font-size:16px;line-height:22px;color:rgba(255,255,255,.92)">Muscles</div><div style="margin-top:2px;font-size:20px;line-height:26px;font-weight:700">' + e.muscle + '</div></div></div>' +
       card('Get ready', e.setup) + card('Do the movement', e.steps) +
       '<section style="flex:none;padding:20px;border-radius:34px;background:#FFE8A3"><h2 style="font-size:17px;line-height:21px;font-weight:700">Common mistake</h2><p style="margin-top:4px;font-size:17px;line-height:23px">' + e.mistake + '</p></section>' +
       '<p style="padding:0 6px;font-size:16px;line-height:23px;color:#3B4258">Stop if you feel sharp pain. Working muscles may feel warm or tired. Joints should not hurt.</p>' +
-      (no ? '' : foot) +
+      (no ? '' : foot)) +
       '<p style="text-align:center;font-size:14px;line-height:20px;color:#4A5270"><a href="https://repdb.co" target="_blank" rel="noopener">Exercise data by RepDB (repdb.co)</a></p></div></div></div>';
   };
 
@@ -840,27 +884,8 @@ h1,h2,p{margin:0}
     if (last && last.d === iso()) last.kg = H.weight; else H.weights.push({ d: iso(), kg: H.weight });
   }
   screens.progress = function () {
-    var log = ST.log, names = {}, best = null, wk = new Date(); wk.setDate(wk.getDate() - dayIdx(wk)); var monday = iso(wk);
-    log.forEach(function (l) { l.items.forEach(function (i) { if (i.kg && i.done) (names[i.id] = names[i.id] || []).push({ d: l.date, v: i.kg }); }); });
-    Object.keys(names).forEach(function (k) { if (!best || names[k].length > names[best].length) best = k; });
-    var tile = function (n, l) { return '<div style="height:77px;padding:14px 16px;border-radius:28px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06)"><div style="font-size:24px;line-height:29px;font-weight:800;white-space:nowrap">' + n + '</div><div style="font-size:15px;line-height:19px;color:#3B4258">' + l + '</div></div>'; };
-    var day = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
-    var hero, pts = best ? names[best].slice(-8) : [];
-    if (pts.length < 2) hero = '<div style="padding:24px 22px"><h2 style="font-size:28px;line-height:33px;font-weight:700;letter-spacing:-.02em">' + (pts.length ? 'Good start' : 'Nothing here yet') + '</h2>' + para(pts.length ? 'Your chart appears after your next workout.' : 'Finish your first workout and your progress appears here.') + '</div>';
-    else {
-      var v = pts.map(function (p) { return p.v; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), diff = v[v.length - 1] - v[0];
-      var xy = pts.map(function (p, i) { return [23 + i * 295 / (pts.length - 1), hi === lo ? 76 : 129 - (p.v - lo) / (hi - lo) * 105]; }), path = xy.map(function (p, i) { return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' '), end = xy[xy.length - 1];
-      hero = '<div style="position:relative;height:298px"><div style="position:absolute;left:22px;top:22px"><h2 style="font-size:38px;line-height:45px;font-weight:800;letter-spacing:-.02em">' + (diff > 0 ? '+' : diff < 0 ? '−' : '') + (diff ? num(Math.abs(diff)) + ' kg' : num(v[0]) + ' kg') + '</h2><p style="margin-top:2px;font-size:17px;line-height:23px;color:rgba(255,255,255,.92)">' + P.BY[best].name + ' since ' + day(pts[0].d) + '</p></div>' +
-        '<span style="position:absolute;right:22px;top:22px;font-size:18px;line-height:24px;font-weight:700">' + num(v[v.length - 1]) + ' kg now</span>' +
-        '<svg width="342" height="160" viewBox="0 0 342 160" role="img" aria-label="' + P.BY[best].name + ', from ' + num(v[0]) + ' kg to ' + num(v[v.length - 1]) + ' kg" style="position:absolute;left:10px;top:98px"><defs><linearGradient id="area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".32"></stop><stop offset="1" stop-color="#FFFFFF" stop-opacity=".06"></stop></linearGradient></defs>' +
-        '<path d="' + path + ' L318 160 L23 160 Z" fill="url(#area)"></path><path class="line" d="' + path + '" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="' + end[0].toFixed(1) + '" cy="' + end[1].toFixed(1) + '" r="9" fill="#FFC21A" stroke="#FFFFFF" stroke-width="3"></circle></svg>' +
-        '<div style="position:absolute;left:33px;right:33px;top:264px;display:flex;justify-content:space-between;font-size:14px;line-height:18px;font-weight:500"><span>' + day(pts[0].d) + '</span><span>' + day(pts[pts.length - 1].d) + '</span></div></div>';
-    }
-    var sets = {}; log.forEach(function (l) { if (l.date >= monday) l.items.forEach(function (i) { if (!i.mins) sets[P.BY[i.id].group] = (sets[P.BY[i.id].group] || 0) + i.done; }); });
-    var keys = Object.keys(sets).filter(function (k) { return sets[k]; }).sort(function (a, b) { return sets[b] - sets[a]; }), top = keys.length ? sets[keys[0]] : 1;
-    var bars = keys.map(function (k) {
-      return '<div style="height:20px;display:flex;align-items:center;gap:10px"><span style="width:82px;font-size:16px">' + k + '</span><span style="width:196px;height:16px;border-radius:999px;background:#E3EBFD;overflow:hidden"><span class="bar" style="display:block;height:16px;border-radius:999px;width:' + Math.round(196 * sets[k] / top) + 'px;background:#2456E6"></span></span><span style="width:24px;text-align:right;font-size:16px;font-weight:700">' + sets[k] + '</span></div>';
-    }).join('');
+    var log = ST.log, wk = new Date(); wk.setDate(wk.getDate() - dayIdx(wk)); var monday = iso(wk), day = shortDay;
+    var tile = function (n, l) { return '<div style="height:77px;padding:14px 12px;border-radius:28px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06)"><div style="font-size:24px;line-height:29px;font-weight:800;white-space:nowrap">' + n + '</div><div style="font-size:15px;line-height:19px;color:#3B4258">' + l + '</div></div>'; };
     var run = P.streak(log, iso(), SCH.pauses).now, medals = P.badges(log, SCH.pauses).map(function (b) {
       var got = b.got || ST.badges[b.id];
       return '<li style="display:flex;flex-direction:column;align-items:center;text-align:center"><span style="width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (got ? '#FFC21A' : '#EEF2FD') + '">' + icon('M8 4h8v5a4 4 0 0 1-8 0zM8 5.5H4.5V7A3 3 0 0 0 8 10M16 5.5h3.5V7a3 3 0 0 1-3.5 3M12 13v4M8.5 20h7M10 17h4', got ? '#0F1220' : '#8A93AE', 28, 1.9) + '</span><b style="margin-top:6px;font-size:14px;line-height:18px">' + b.name + '</b><span style="font-size:13px;line-height:18px;color:#3B4258">' + (got ? 'Won' + (ST.badges[b.id] ? ' ' + day(ST.badges[b.id]) : '') : b.have + ' of ' + b.need) + '</span></li>';
@@ -869,12 +894,38 @@ h1,h2,p{margin:0}
     var past = log.slice(-6).reverse().map(function (l) {
       return '<li style="padding:10px 0;border-top:1px solid #E3EBFD;font-size:16px;line-height:22px"><span style="display:flex;justify-content:space-between;gap:10px"><b style="min-width:0;overflow-wrap:anywhere">' + esc(l.name) + '</b><span style="flex:none">' + day(l.date) + '</span></span><span style="font-size:15px;color:#3B4258">' + (l.secs ? Math.max(1, Math.round(l.secs / 60)) + ' min, pain ' : 'Pain ') + l.pain + ' of 10' + (l.next ? ', next day: ' + { same: 'same or better', more: 'a bit more pain', worse: 'much more pain' }[l.next] : '') + '</span></li>';
     }).join('');
-    var card = 'margin:14px 14px 0;padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);';
+    var card = 'margin:14px 14px 0;padding:20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);', box = function (t, b) { return '<section style="' + card + 'display:flex;flex-direction:column;gap:12px"><h2 style="font-size:21px;line-height:25px;font-weight:700">' + t + '</h2>' + b + '</section>'; };
+    var hero = '<div style="padding:22px;display:flex;align-items:center;gap:16px"><svg class="flame" width="64" height="76" viewBox="0 0 64 76" aria-hidden="true" style="flex:none"><path d="M33 2c4 13 25 22 25 45a26 26 0 0 1-52 0c0-11 6-17 10-25 2 6 5 8 8 9 1-11 3-21 9-29z" fill="' + (run ? '#FFC21A' : 'rgba(255,255,255,.3)') + '"></path><path d="M32 38c3 7 11 11 11 21a11 11 0 0 1-22 0c0-9 8-13 11-21z" fill="' + (run ? '#D92316' : 'rgba(255,255,255,.35)') + '"></path></svg><div><h2 style="font-size:30px;line-height:36px;font-weight:800;letter-spacing:-.02em">' + (run ? run + (run === 1 ? ' week' : ' weeks in a row') : log.length ? 'Ready when you are' : 'Nothing here yet') + '</h2>' + para(run ? 'Weeks count, not days. Rest days are good for you.' : log.length ? 'One workout this week starts a new row.' : 'Finish your first workout and your progress appears here.') + '</div></div>';
+    // Six months of bars
+    var ms = P.months(log, iso()), key = S.bar, top = Math.max.apply(null, ms.map(function (m) { return m[key]; })), unit = { n: '', mins: ' min', kg: ' kg' }[key], short = function (n) { return n >= 10000 ? num(Math.round(n / 1000)) + 'k' : big1(n); }, mon = function (m, long) { return P.dateOf(m + '-01').toLocaleDateString('en-US', long ? { month: 'long', year: 'numeric' } : { month: 'short' }); };
+    var bars = segs('bar', [['n', 'Workouts'], ['mins', 'Time'], ['kg', 'Total weight']], key, 'Chart') + (top ? '<svg viewBox="0 0 322 170" role="img" aria-label="Last 6 months: ' + ms.map(function (m) { return mon(m.m, true) + ' ' + big1(m[key]) + unit; }).join(', ') + '" style="display:block;width:100%"><line x1="4" x2="318" y1="144.5" y2="144.5" stroke="#C3CDE6"></line>' + ms.map(function (m, i) {
+      var h = m[key] / top * 112, x = 14 + i * 51, r = Math.min(6, h);
+      return (h ? '<path class="grow" d="M' + x + ' 144V' + (144 - h + r).toFixed(1) + 'q0 -' + r.toFixed(1) + ' 6 -' + r.toFixed(1) + 'h26q6 0 6 ' + r.toFixed(1) + 'V144z" fill="#2456E6"></path>' : '') + '<text x="' + (x + 19) + '" y="' + (136 - h).toFixed(1) + '" text-anchor="middle" font-size="14" font-weight="700" fill="#0F1220">' + short(m[key]) + '</text><text x="' + (x + 19) + '" y="163" text-anchor="middle" font-size="13" fill="#3B4258">' + mon(m.m) + '</text>';
+    }).join('') + '</svg>' + (unit ? '<p style="font-size:13px;line-height:18px;color:#3B4258">' + (key === 'mins' ? 'Minutes.' : 'kg × reps of all your sets, without warm-ups. Workouts from before this version have no reps, so they are not counted here.') + '</p>' : '') : soft(key === 'kg' && log.length ? 'Your older workouts have no reps saved. This chart starts after your next workout.' : 'Nothing here yet. Your first workout makes the first bar.'));
+    // Month calendar
+    var t = iso(), first = new Date(+t.slice(0, 4), t.slice(5, 7) - 1 + S.cal, 1, 12), ym = iso(first).slice(0, 7), n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), start = log.length ? log[0].date : '', byDay = {}, cells = '';
+    log.forEach(function (l) { if (l.date.slice(0, 7) === ym) (byDay[l.date] = byDay[l.date] || []).push(l); });
+    var KIND = { '': ['W', 'Weights', '#2456E6', '50%'], cardio: ['C', 'Cardio', '#C2560C', '7px'], stretch: ['S', 'Stretching', '#0E8A6B', '50% 50% 50% 4px'] }, mark = function (k) { return '<span aria-hidden="true" style="width:26px;height:26px;flex:none;border-radius:' + k[3] + ';background:' + k[2] + ';color:#FFFFFF;font-size:14px;line-height:26px;font-weight:800;text-align:center">' + k[0] + '</span>'; };
+    for (var b = 0; b < dayIdx(first); b++) cells += '<span></span>';
+    for (var d = 1; d <= n; d++) {
+      var ds = ym + '-' + pad(d), l = byDay[ds], rest = !l && start && ds > start && ds < t, ks = l ? l.map(function (x) { return x.kind || ''; }).filter(function (x, i, a) { return a.indexOf(x) === i; }) : [];
+      cells += '<button type="button" data-act="calDay" data-arg="' + ds + '"' + (l ? '' : ' disabled') + ' aria-pressed="' + (S.calDay === ds) + '" aria-label="' + shortDay(ds) + ', ' + (l ? ks.map(function (x) { return KIND[x][1]; }).join(' and ') : rest ? 'rest' : 'nothing') + '" class="tap" style="height:54px;padding:2px 0;border:2px solid ' + (S.calDay === ds ? '#0F1220' : ds === t ? '#2456E6' : 'transparent') + ';border-radius:16px;background:none;display:flex;flex-direction:column;align-items:center;gap:1px;color:#0F1220"><span style="font-size:13px;line-height:17px">' + d + '</span><span style="display:flex">' + (l ? ks.slice(0, 2).map(function (x, i) { return ks.length > 1 ? mark(KIND[x]).replace('width:26px;height:26px', 'width:19px;height:22px').replace('line-height:26px', 'line-height:22px').replace('font-size:14px', 'font-size:12px') : mark(KIND[x]); }).join('') : rest ? '<span aria-hidden="true" style="line-height:26px;color:#5A6380">–</span>' : '') + '</span></button>';
+    }
+    var arr = function (v, label, off, path) { return '<button type="button" data-act="cal" data-arg="' + v + '" aria-label="' + label + '"' + (off ? ' disabled' : '') + ' class="tap" style="width:44px;height:44px;border:0;border-radius:50%;background:#EEF2FD;display:flex;align-items:center;justify-content:center;opacity:' + (off ? .35 : 1) + '">' + icon(path, '#0F1220', 20, 2.3) + '</button>'; };
+    var seen = byDay[S.calDay] || [], cal = '<div style="display:flex;align-items:center;justify-content:space-between">' + arr(-1, 'Month before', !start || ym <= start.slice(0, 7), 'M14.5 5.5 8 12l6.5 6.5') + '<b style="font-size:17px">' + mon(ym, true) + '</b>' + arr(1, 'Month after', !S.cal, 'M9.5 5.5 16 12l-6.5 6.5') + '</div><div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px">' + DAY_SHORT.map(function (x) { return '<span aria-hidden="true" style="text-align:center;font-size:13px;line-height:20px;color:#3B4258">' + x[0] + '</span>'; }).join('') + cells + '</div>' +
+      '<p style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;line-height:26px">' + Object.keys(KIND).map(function (k) { return '<span style="display:flex;gap:6px">' + mark(KIND[k]) + KIND[k][1] + '</span>'; }).join('') + '<span style="display:flex;gap:6px"><span aria-hidden="true">–</span>Rest day</span></p>' +
+      seen.map(function (x) { return '<div style="padding:14px 16px;border-radius:24px;background:#EEF2FD"><b style="display:block;font-size:17px;line-height:23px;overflow-wrap:anywhere">' + esc(x.name) + '</b><span style="font-size:15px;line-height:21px;color:#3B4258">' + shortDay(x.date) + (x.secs ? ', ' + Math.max(1, Math.round(x.secs / 60)) + ' min' : '') + '</span><ul style="list-style:none;margin:6px 0 0;padding:0;font-size:15px;line-height:22px">' + x.items.map(function (i) { return '<li>' + P.BY[i.id].name + ': ' + (i.mins ? i.mins + ' min' : i.list && !x.kind && P.working(i.list).length ? P.working(i.list).map(function (s) { return setLine(i.id, s); }).join(', ') : i.done + (i.done === 1 ? ' set' : ' sets') + (i.kg ? ', ' + num(i.kg) + ' kg' : '')) + '</li>'; }).join('') + '</ul></div>'; }).join('');
+    // Muscle balance
+    var bal = P.balance(log, t), high = Math.max.apply(null, P.MUSCLES.map(function (g) { return bal[g]; })), at = function (i, r) { var a = Math.PI * (i / 3 - .5); return (95 + r * Math.cos(a)).toFixed(1) + ',' + (88 + r * Math.sin(a)).toFixed(1); }, ring = function (r) { return '<polygon points="' + P.MUSCLES.map(function (g, i) { return at(i, r); }).join(' ') + '" fill="none" stroke="#D5DEF3"></polygon>'; };
+    var radar = high ? '<div style="display:flex;align-items:center;gap:8px"><svg viewBox="-3 0 204 176" role="img" aria-label="Sets in the last 30 days: ' + P.MUSCLES.map(function (g) { return g + ' ' + bal[g]; }).join(', ') + '" style="width:190px;flex:none">' + ring(66) + ring(44) + ring(22) + P.MUSCLES.map(function (g, i) { var q = at(i, 66).split(','), w = at(i, 78).split(','); return '<line x1="95" y1="88" x2="' + q[0] + '" y2="' + q[1] + '" stroke="#D5DEF3"></line><text x="' + w[0] + '" y="' + (+w[1] + 4) + '" text-anchor="' + (i === 1 || i === 2 ? 'start' : i > 3 ? 'end' : 'middle') + '" font-size="12" fill="#3B4258">' + g + '</text>'; }).join('') +
+      '<polygon class="spread" points="' + P.MUSCLES.map(function (g, i) { return at(i, 66 * bal[g] / high); }).join(' ') + '" fill="rgba(36,86,230,.22)" stroke="#2456E6" stroke-width="2.5" stroke-linejoin="round"></polygon>' + P.MUSCLES.map(function (g, i) { var q = at(i, 66 * bal[g] / high).split(','); return bal[g] ? '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="4" fill="#2456E6" stroke="#FFFFFF" stroke-width="1.5"></circle>' : ''; }).join('') + '</svg><ul style="flex:1;min-width:0;list-style:none;margin:0;padding:0;font-size:15px;line-height:26px">' + P.MUSCLES.map(function (g) { return '<li style="display:flex;justify-content:space-between"><span>' + g + '</span><b class="tn">' + bal[g] + '</b></li>'; }).join('') + '</ul></div><p style="font-size:13px;line-height:18px;color:#3B4258">Finished sets in the last 30 days. Each muscle group counts, not only the big ones.</p>' : soft('Finish a workout with weights to see which muscles you train most.');
+    var rec = {}; log.forEach(function (l) { l.items.forEach(function (i) { if (i.kg && i.done && (!rec[i.id] || i.kg > rec[i.id].kg)) rec[i.id] = { id: i.id, kg: i.kg, d: l.date }; }); });
+    var bests = Object.keys(rec).map(function (k) { return rec[k]; }).sort(function (a, b) { return b.kg - a.kg; }).slice(0, 6).map(function (x) { return '<button type="button" data-act="exProg" data-arg="' + x.id + '" class="tap" style="width:100%;min-height:52px;padding:4px 0;border:0;border-top:1px solid #E3EBFD;background:none;display:flex;align-items:center;gap:10px;text-align:left;color:#0F1220"><span style="flex:1"><b style="display:block;font-size:16px;line-height:21px">' + P.BY[x.id].name + '</b><span style="font-size:14px;line-height:18px;color:#3B4258">' + shortDay(x.d) + '</span></span><b class="tn" style="font-size:18px">' + kgText(x.id, x.kg) + '</b>' + icon('M9.5 5.5 16 12l-6.5 6.5', '#2456E6', 18, 2.4) + '</button>'; }).join('');
     return '<div class="scr" style="background:' + LIGHT + '"><div class="noscroll" style="position:absolute;inset:0;overflow-y:auto;padding-bottom:110px"><h1 style="margin:60px 20px 14px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Progress</h1>' +
-      '<section aria-label="Weight lifted" style="margin:0 14px;border-radius:42px;overflow:hidden;background:' + BLUE + ';box-shadow:0 18px 40px rgba(18,48,166,.25);color:#FFFFFF">' + hero + '</section>' +
+      '<section aria-label="Weeks in a row" style="margin:0 14px;border-radius:42px;overflow:hidden;background:' + BLUE + ';box-shadow:0 18px 40px rgba(18,48,166,.25);color:#FFFFFF">' + hero + '</section>' +
       '<div style="margin:14px 14px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">' + tile(log.length, 'workouts') + tile(log.filter(function (l) { return l.date >= monday; }).length, 'this week') + tile(dw == null ? (H.weight ? num(H.weight) + ' kg' : '–') : (dw > 0 ? '+' : dw < 0 ? '−' : '') + num(Math.abs(dw)) + ' kg', 'weight') + '</div>' +
-      '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Achievements</h2><p style="margin-top:2px;font-size:15px;line-height:20px;color:#3B4258">' + (run > 1 ? run + ' weeks in a row. Keep going.' : 'Come back each week to win them.') + '</p><ul style="list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 8px">' + medals + '</ul></section>' +
-      '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Sets this week</h2>' + (bars ? '<div style="margin-top:14px;display:flex;flex-direction:column;gap:14px">' + bars + '</div>' : '<p style="margin-top:6px;font-size:16px;line-height:22px;color:#3B4258">No sets yet this week.</p>') + '</section>' +
+      box('Last 6 months', bars) + box('Calendar', cal) + box('Muscle balance', radar) + (bests ? box('My best weights', '<div>' + bests + '</div>') : '') +
+      '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Achievements</h2><p style="margin-top:2px;font-size:15px;line-height:20px;color:#3B4258">' + 'Come back each week to win them.' + '</p><ul style="list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 8px">' + medals + '</ul></section>' +
       '<div style="margin:14px 14px 0">' + '<a href="#weights" class="tap" style="min-height:64px;padding:10px 20px;border-radius:34px;background:#FFFFFF;box-shadow:0 8px 24px rgba(18,48,166,.06);display:flex;align-items:center;gap:12px;color:#0F1220;text-decoration:none"><span style="flex:1"><b style="display:block;font-size:19px;line-height:24px">My weights</b><span style="font-size:15px;line-height:20px;color:#3B4258">What you lift on each exercise</span></span>' + icon('M9.5 5.5 16 12l-6.5 6.5', '#2456E6', 22, 2.4) + '</a></div>' +
       weightCard(card, day) +
       (past ? '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Last workouts</h2><ul style="list-style:none;margin:12px 0 0;padding:0">' + past + '</ul></section>' : '') +
@@ -1587,7 +1638,7 @@ h1,h2,p{margin:0}
   /** animate: true for a new page, 'on' or 'back' for a new step on the same page, false when something changed on it. */
   function render(animate) {
     var path = (location.hash || (P.missing(H) ? '#goal' : '#today')).slice(1), name = path.split('-')[0], id = path.slice(name.length + 1);
-    if (name === 'tutorial' && P.BY[id] && S.ex !== id) { S.ex = id; S.pose = 'start'; }
+    if (name === 'tutorial' && P.BY[id] && S.ex !== id) { S.ex = id; S.pose = 'start'; S.tab = 'how'; }
     if (name === 'mine') { if (S.own !== id) S.del = false; S.own = id; if (id && !ownById(id)) { S.own = ''; history.replaceState(null, '', '#mine'); } }
     if (name === 'workout' && !workout()) { name = 'today'; history.replaceState(null, '', '#today'); }
     if (name === 'rate' && !(WK && WK.finish)) { name = 'today'; history.replaceState(null, '', '#today'); }
@@ -1655,6 +1706,12 @@ h1,h2,p{margin:0}
     gear: function () { openSheet('gear', { gear: (MY.gear || []).slice() }); return true; },
     gearPick: function (a) { if (a) toggle(SH.gear, a); else SH.gear = []; drawSheet(); return true; },
     gearOk: function () { MY.gear = SH.gear; saveMY(); closeSheet(function () { render(false); }); return true; },
+    exTab: function (a) { S.tab = a; },
+    metric: function (a) { S.metric = a; },
+    bar: function (a) { S.bar = a; },
+    cal: function (a) { S.cal = Math.min(0, S.cal + +a); S.calDay = ''; },
+    calDay: function (a) { S.calDay = S.calDay === a ? '' : a; },
+    exProg: function (a) { S.ex = a; S.pose = 'start'; S.tab = 'prog'; location.hash = '#tutorial-' + a; return true; },
     kgStep: function (a) {
       var p = a.match(/^(\w+)\.(.+)\.(-?1)$/), id = p[2], m = p[1] !== 'lift' && S.chat[+p[1].slice(1)].kg, s = P.stepKg(P.BY[id]), was = m ? m.kg : kgNow(id);
       setKgBox(p[1], id, +p[3] > 0 ? was + s : was > s ? Math.max(s, was - s) : was);
@@ -1902,6 +1959,8 @@ h1,h2,p{margin:0}
     };
     g.addEventListener('pointermove', mv); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
   });
+  phone.addEventListener('pointerdown', readChart);
+  phone.addEventListener('pointermove', readChart);
   phone.addEventListener('focusin', function (e) { if (e.target.dataset.row || e.target.dataset.kg) setTimeout(function () { try { e.target.select(); } catch (x) {} }, 0); });
   phone.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && (e.target.dataset.row || e.target.dataset.kg)) return e.target.blur();

@@ -553,6 +553,45 @@ globalThis.EasyPlan = (function () {
     }
     return null;
   }
+  // ---- Progress ----
+  /** Every workout with this exercise, the oldest first: { date, kg, done, mins, list }. */
+  function history(id, log) { var out = []; (log || []).forEach(function (l) { l.items.forEach(function (i) { if (i.id === id) out.push({ date: l.date, kg: i.kg, done: i.done, mins: i.mins, list: i.list }); }); }); return out; }
+  /** Estimated one rep max. Only for 1 to 12 reps: above that the calculation says nothing. */
+  function oneRm(kg, reps) { return kg > 0 && reps >= 1 && reps <= 12 ? kg * (1 + reps / 30) : 0; }
+  /**
+   * One number for each day: [{ d, v, text }]. kind: 'kg' heaviest weight, 'set' best set (kg × reps), 'max' estimated one rep max,
+   * 'reps' most reps or seconds in a set, 'mins'. Workouts without reps are left out where reps are needed.
+   */
+  function series(id, log, kind) {
+    var best = {}, out = [];
+    history(id, log).forEach(function (x) {
+      var put = function (v, text) { if (v > 0 && (!best[x.date] || v > best[x.date].v)) best[x.date] = { d: x.date, v: v, text: text }; }, r = function (n) { return Math.round(n * 10) / 10; };
+      if (kind === 'mins') return put(x.mins, x.mins + ' min');
+      if (kind === 'kg') return x.done && put(x.kg, x.kg + ' kg');
+      working(x.list).forEach(function (s) {
+        if (kind === 'reps') put(s.reps, s.reps + (BY[id].secs ? ' s' : ' reps'));
+        else if (kind === 'set') put(s.kg * s.reps, s.kg + ' kg × ' + s.reps);
+        else put(oneRm(s.kg, s.reps), r(oneRm(s.kg, s.reps)) + ' kg');
+      });
+    });
+    Object.keys(best).sort().forEach(function (d) { out.push(best[d]); });
+    return out;
+  }
+  /** The last 6 months, the oldest first: { m: '2026-12', n: workouts, mins, kg }. */
+  function months(log, today) {
+    var y = +today.slice(0, 4), m = +today.slice(5, 7) - 1, out = [], by = {};
+    for (var k = 5; k >= 0; k--) { var d = new Date(y, m - k, 1, 12), o = { m: d.getFullYear() + '-' + two(d.getMonth() + 1), n: 0, mins: 0, kg: 0 }; out.push(o); by[o.m] = o; }
+    (log || []).forEach(function (l) { var o = by[l.date.slice(0, 7)]; if (!o) return; o.n++; o.mins += (l.secs || 0) / 60; l.items.forEach(function (i) { o.kg += volume(i.id, i.list); }); });
+    out.forEach(function (o) { o.mins = Math.round(o.mins); o.kg = Math.round(o.kg); });
+    return out;
+  }
+  var MUSCLES = ['Shoulders', 'Chest', 'Core', 'Legs', 'Back', 'Arms'];
+  /** Finished sets for each muscle group in the last 30 days, without warm-ups, cardio and stretching. */
+  function balance(log, today) {
+    var out = {}, from = plus(today, -29); MUSCLES.forEach(function (g) { out[g] = 0; });
+    (log || []).forEach(function (l) { if (l.date >= from && l.date <= today) l.items.forEach(function (i) { var e = BY[i.id]; if (e && out[e.group] != null && !i.mins && e.kind !== 'stretch') out[e.group] += i.done; }); });
+    return out;
+  }
   /** How many real sets fit this person. With limits: not more than their plan. */
   function maxSets(h, c, st) { return c.limited || c.older ? rhythm(h, c, st).sets : SETS_MAX; }
   /** The last weight that went well: not after a workout that was too much, too hard, or still without an answer about the next day. */
@@ -1133,6 +1172,7 @@ globalThis.EasyPlan = (function () {
     clashes: clashes, newClash: newClash, nextFree: nextFree, weekTips: weekTips, missed: missed, moments: moments, calendar: calendar,
     tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, join: join, healthTalk: healthTalk,
     SETS_MAX: SETS_MAX, rows: rows, oldRows: oldRows, working: working, logItem: logItem, volume: volume, lastSet: lastSet, maxSets: maxSets,
+    history: history, oneRm: oneRm, series: series, months: months, balance: balance, MUSCLES: MUSCLES,
     limit: limit, limitText: limitText, lastGood: lastGood, setKg: setKg, weightTalk: weightTalk, newKg: newKg, noKg: noKg, readReply: readReply
   };
 })();
