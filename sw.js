@@ -1,7 +1,7 @@
 // EasyFit service worker. It keeps the whole app on the phone, so it opens fast and works offline,
 // and it opens the app when you tap a reminder.
 // VERSION is made from the files below. After any change to them run: npm run stamp (npm test checks it).
-const VERSION = '89a471a501';
+const VERSION = 'd7c413d949';
 const CACHE = 'easyfit-' + VERSION;
 // Pictures of the exercises: two for most of them, one for the others.
 const EX = ['chest-press', 'chest-fly', 'wall-push-up', 'lat-pulldown', 'seated-row', 'supported-row', 'band-row', 'shoulder-press', 'rear-fly', 'band-rotation', 'biceps-curl', 'triceps-pushdown', 'leg-press', 'leg-extension', 'leg-curl', 'hip-abduction', 'glute-bridge', 'clamshell', 'seated-calf', 'calf-raise', 'pallof-press', 'dead-bug', 'bird-dog', 'incline-push-up', 'knee-push-up', 'chair-squat', 'step-up', 'side-leg-lift', 'standing-leg-lift', 'band-pull-apart', 'db-floor-press', 'db-row', 'db-curl', 'db-side-raise', 'db-goblet-squat', 'jumping-jacks', 'rowing'];
@@ -37,14 +37,15 @@ self.addEventListener('fetch', (event) => {
 });
 
 // A reminder from the server, also when EasyFit is closed. It comes empty: the text is made here from the
-// schedule the page saved (savePushText in index.html). iPhone wants every push to show something.
+// list of moments the page saved (savePushText in index.html). iPhone wants every push to show something.
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     let title = 'EasyFit', body = 'You have a workout today. Time to get ready.';
     try {
-      const s = await (await (await caches.open('push-data')).match('push.json')).json();
-      const day = s.days[(new Date(Date.now() + s.lead * 60000).getDay() + 6) % 7];
-      if (day) { title = 'EasyFit: ' + day; body = 'You have a workout today at ' + s.at + '.'; }
+      const s = await (await (await caches.open('push-data')).match('push.json')).json(), now = Date.now();
+      // The moment this push belongs to: the newest one that has passed, 20 minutes ago at most.
+      const m = s.list.filter((x) => Date.parse(x.at) <= now + 60000 && now - Date.parse(x.at) < 20 * 60000).pop();
+      if (m) { title = 'EasyFit: ' + m.name; body = 'You have a workout today at ' + m.t + '.' + (m.early ? '' : ' Time to get ready.'); }
     } catch { /* no saved schedule: the short text is fine */ }
     await self.registration.showNotification(title, { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'easyfit-reminder', data: { url: './#today' } });
   })());
