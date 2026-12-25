@@ -425,7 +425,7 @@ globalThis.EasyPlan = (function () {
   };
   var STRETCH_TWICE = { 'Upper body stretch': ['chest-stretch', 'cat-cow'] }; // short ones, to get to about 6 minutes
   /** Every name EasyFit gives to a workout. */
-  var NAMES = Object.keys(ROUTINES).concat(Object.keys(STRETCH), ['My stretches', 'Cardio']);
+  var NAMES = Object.keys(ROUTINES).concat(Object.keys(STRETCH), ['My stretches', 'Cardio', 'Free workout']);
   /** The name of a suggested workout at this place: gym workouts become Home A or Home B. */
   function nameAt(name, place) { return place && place.at === 'home' && !/^Home/.test(name) ? (/B$/.test(name) ? 'Home B' : 'Home A') : name; }
   function routineNames(days) { return days >= 4 ? ['Upper body A', 'Lower body A', 'Upper body B', 'Lower body B'] : ['Full body A', 'Full body B']; }
@@ -592,6 +592,35 @@ globalThis.EasyPlan = (function () {
     var items = ids.filter(function (id) { return BY[id] && BY[id].kind === 'stretch' && !blocked(id, c, st && st.hurt, now); }).map(function (id) { return item(id, h, c, st, twice.indexOf(id) >= 0 ? 2 : 1); });
     return { name: Array.isArray(name) ? 'My stretches' : STRETCH[name] ? name : 'Full body stretch', kind: 'stretch', items: items, mins: minutes(items), left: ids.length - items.length };
   }
+  // ---- My workouts: { id, name, items: [{ id, sets, reps, rest, secs, mins }] } --------------
+  var OWN_MAX = 20, OWN_ITEMS = 15;
+  function within(v, lo, hi, d) { v = Math.round(+v); return v >= lo && v <= hi ? v : v > hi ? hi : v < lo ? lo : d; }
+  /** One exercise with the sets, reps and rest a person chose. People with limits keep their rhythm: not more sets, not heavier reps, not less rest. */
+  function ownItem(x, h, c, st) {
+    var e = BY[x.id], i = item(x.id, h, c, st, e.mins ? within(x.mins, 1, cardioMins(h, c).slice(-1)[0], e.mins) : e.kind === 'stretch' ? within(x.sets, 1, 10, 1) : 0), r;
+    if (e.mins) return i;
+    if (e.secs) { i.secs = within(x.secs, 5, 120, e.secs); i.reps = i.secs + ' s'; }
+    if (e.kind === 'stretch') return i;
+    r = rhythm(h, c, st);
+    i.sets = within(x.sets, 1, 10, i.sets); i.rest = within(x.rest, 0, 300, i.rest);
+    if (!e.secs) i.reps = String(within(x.reps, 1, 30, 10));
+    if (c.limited || c.older) { i.sets = Math.min(i.sets, r.sets); i.rest = Math.max(i.rest, r.rest); if (!e.secs) i.reps = String(Math.max(+i.reps, 10)); if (e.secs) i.secs = Math.min(i.secs, e.secs), i.reps = i.secs + ' s'; }
+    return i;
+  }
+  /** My own workout with today's rules. all: every exercise, with .no when it is not possible now. items: what can be done. */
+  function own(w, h, c, st, now, place) {
+    var all = w.items.filter(function (x) { return BY[x.id]; }).map(function (x) {
+      var no = c.status === 'todo' ? 'First do your check-up' : blocked(x.id, c, st && st.hurt, now) || (fits(x.id, place) ? '' : BY[x.id].place === 'gym' ? 'This needs the gym' : 'You said you don’t have this at home');
+      return no ? { id: x.id, no: no } : ownItem(x, h, c, st);
+    }), items = all.filter(function (i) { return !i.no; });
+    return { name: w.name, own: true, all: all, items: items, mins: minutes(items) };
+  }
+  /** Less time today: keep the warm-up and the first exercises, 3 at least. */
+  function shorter(items, mins) {
+    var warm = items.length && items[0].mins ? 1 : 0, out = items.slice();
+    while (out.length > warm + 3 && minutes(out) > mins) out.pop();
+    return out;
+  }
   /** Other safe exercises for the same muscles, gentlest first. */
   function swaps(id, c, st, skip, now, place) {
     var e = BY[id], sum = function (x) { return Object.keys(x.load).reduce(function (t, a) { return t + x.load[a]; }, 0); };
@@ -626,23 +655,222 @@ globalThis.EasyPlan = (function () {
     });
     return { lift: lift, easier: bad };
   }
-  /** Two workouts in the last three that were too much: pause and see a physio. since: ISO date of their last visit. */
+  /** Two workouts in the last three that were too much: pause and see a physio. since: ISO date of their last visit.
+   *  A stretching or cardio session that went well does not hide the bad ones. */
   function needsPhysio(log, c, since) {
-    var l = (log || []).filter(function (e) { return !since || e.date > since; }).slice(-3);
+    var l = (log || []).filter(function (e) { return (!since || e.date > since) && (!e.kind || e.bad || e.next === 'worse'); }).slice(-3);
     return l.filter(function (e) { return e.next === 'worse' || e.bad; }).length >= 2;
+  }
+  /** Workouts that still need the question "how do you feel since then?". */
+  function waiting(log, today) { return (log || []).filter(function (l) { return l.ask && !l.next && l.date < today; }); }
+  /**
+   * Can anything start today? 'plan' is yes. Everything else is no, for every kind of session:
+   * 'todo', 'stop', 'next' (how do you feel?), 'physio', 'done', 'rest' or 'pain' (how is your pain?).
+   */
+  function dayState(h, st, now) {
+    now = now || new Date();
+    var c = check(h, now), log = st.log || [], t = day(now), y = plus(t, -1), some = function (f) { return log.some(f); };
+    if (c.status === 'todo') return 'todo';
+    // Stopped for something other than today's pain: no need to ask about pain first.
+    if (c.status === 'stop' && check(Object.assign({}, h, { pain: 'no' }), now).status === 'stop') return 'stop';
+    if (waiting(log, t).length) return 'next';
+    if (needsPhysio(log, c, st.physio)) return 'physio';
+    var lim = c.limited || c.status === 'stop';
+    // With a limit: one session a day, and a rest day after it. Without one: more is fine, but not after a bad one.
+    if (some(function (l) { return l.date === t && (lim || l.lim || l.bad); })) return 'done';
+    if (some(function (l) { return l.next === 'worse' && l.nextOn === t || l.date === y && (lim || l.lim); })) return 'rest';
+    if (h.pain === 'yes' && h.painOn !== t) return 'pain';
+    return c.status === 'stop' ? 'stop' : 'plan';
+  }
+
+  // ---- Days: '2026-12-25', always in the phone's own time -------------------------------------
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function day(d) { return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); }
+  function dateOf(iso, time) { var p = iso.split('-'), t = (time || '12:00').split(':'); return new Date(+p[0], p[1] - 1, +p[2], +t[0], +t[1]); }
+  function plus(iso, n) { var p = iso.split('-'); return day(new Date(+p[0], p[1] - 1, +p[2] + n, 12)); }
+  function weekday(iso) { return (dateOf(iso).getDay() + 6) % 7; } // 0 = Monday
+
+  // ---- My schedule ------------------------------------------------------------------------------
+  // week: 7 days, Monday first, each a list of up to 2 sessions. over: { date: list } for changes of one date only.
+  // A session: { k: 'auto' | 'easy' | 'own' | 'cardio' | 'stretch', t: '18:00', at: 'gym' | 'home' | '' (as on Today) } and
+  //   auto: EasyFit's suggestion (n: its name, once the week was changed by hand), easy and stretch: n, own: id, cardio: act and mins.
+  // A plan never makes anything safe: on the day, dayState() and blocked() decide.
+  var TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+  function copy(x) { return JSON.parse(JSON.stringify(x)); }
+  /** Any saved schedule, also an old one with only days and one time. */
+  function schedule(s, today) {
+    s = s || {};
+    var time = TIME.test(s.time) ? s.time : '18:00', out = Object.assign({ lead: 30, notify: false, fired: '' }, s, { time: time });
+    if (!Array.isArray(s.week) || s.week.length !== 7) {
+      var days = Array.isArray(s.days) && s.days.length === 7 ? s.days : [true, true, false, true, true, false, false];
+      out.week = days.map(function (on) { return on ? [{ k: 'auto', t: time }] : []; });
+      out.over = {}; out.pauses = []; out.rev = 1; out.since = today || day(new Date());
+      if (s.cal) out.cal = s.cal === [days, time, s.lead].join() ? 1 : -1;
+    }
+    delete out.days;
+    out.over = out.over || {}; out.pauses = out.pauses || [];
+    return out;
+  }
+  function autos(week) { return week.reduce(function (n, l) { return n + l.filter(function (x) { return x.k === 'auto'; }).length; }, 0); }
+  function autoName(week, i, j) {
+    var x = week[i][j], k = 0, r = routineNames(autos(week));
+    if (x.n && ROUTINES[x.n]) return x.n;
+    for (var a = 0; a <= i; a++) for (var b = 0; b < week[a].length; b++) { if (a === i && b === j) return r[k % r.length]; if (week[a][b].k === 'auto') k++; }
+  }
+  /** Give every suggestion its name, so moving one does not change the others. */
+  function freeze(week) { return week.map(function (l, i) { return l.map(function (x, j) { return x.k === 'auto' ? Object.assign({}, x, { n: autoName(week, i, j) }) : Object.assign({}, x); }); }); }
+  function pausedOn(s, d) { return (s.pauses || []).some(function (p) { return d >= p.from && d <= p.to; }); }
+  /** What is planned on a date: first the change for that date, then the normal week. mine: my own workouts. */
+  function dayPlan(s, date, mine) {
+    var d = typeof date === 'string' ? date : day(date), i = weekday(d), off = pausedOn(s, d), one = s.over[d];
+    var list = off ? [] : (one || s.week[i]).map(function (x, j) {
+      var o = { date: d, j: j, k: x.k, t: x.t, at: x.at || '', kind: x.k === 'cardio' || x.k === 'stretch' ? x.k : '' }, w;
+      if (x.k === 'own') { w = (mine || []).filter(function (m) { return m.id === x.id; })[0]; if (w) { o.id = w.id; o.name = w.name; return o; } o.k = 'auto'; } // deleted: EasyFit's suggestion again
+      if (x.k === 'cardio' && BY[x.act]) { o.act = x.act; o.mins = x.mins; o.name = BY[x.act].name + ', ' + x.mins + ' min'; return o; }
+      if (x.k === 'stretch') { o.name = STRETCH[x.n] ? x.n : 'Full body stretch'; return o; }
+      o.name = x.n && ROUTINES[x.n] ? x.n : one ? routineNames(autos(s.week))[0] : autoName(s.week.map(function (l, a) { return l.map(function (y, b) { return a === i && b === j ? Object.assign({}, y, { k: 'auto' }) : y; }); }), i, j);
+      return o;
+    });
+    list.sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : a.j - b.j; });
+    return { date: d, off: off, changed: !!one && !off, list: list };
+  }
+  /** Which planned sessions are done. Something else on that day counts too. */
+  function doneOn(list, entries) {
+    var left = entries.slice(), out = list.map(function () { return false; });
+    [function (s, e) { return (e.kind || '') === s.kind && (s.kind || e.name === s.name || nameAt(s.name, { at: 'home' }) === e.name); }, function (s, e) { return (e.kind || '') === s.kind; }, function () { return true; }].forEach(function (same) {
+      list.forEach(function (s, n) { if (out[n]) return; for (var k = 0; k < left.length; k++) if (same(s, left[k])) { left.splice(k, 1); out[n] = true; return; } });
+    });
+    return out;
+  }
+  // Every change gives back a new schedule, so "Undo" can put the old one back.
+  function changed(s, today) { var n = copy(s); n.rev = (n.rev || 1) + 1; Object.keys(n.over).forEach(function (d) { if (d < plus(today, -30)) delete n.over[d]; }); return n; }
+  function listOn(s, d) { return copy(s.over[d] || freeze(s.week)[weekday(d)]); }
+  function byTime(l) { return l.sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; }); }
+  /** Set one day. every: this weekday in every week, not only this date. */
+  function setDay(s, d, list, every, today) {
+    var n = changed(s, today); list = byTime(copy(list).slice(0, 2));
+    if (every) { n.week = freeze(n.week); n.week[weekday(d)] = list; delete n.over[d]; n.since = today; } else n.over[d] = list;
+    return n;
+  }
+  /** Move session j to another date. how: 'move' (that day is free), 'swap' (the two days change place) or 'both'. */
+  function moveTo(s, from, j, to, how, every, today) {
+    var a = listOn(s, from), b = listOn(s, to), x;
+    if (from === to || !a[j]) return s;
+    if (how === 'swap') { x = a; a = b; b = x; }
+    else {
+      if (b.length > 1) return s;
+      x = a.splice(j, 1)[0];
+      if (b.length && b[0].t === x.t) { var h = +x.t.slice(0, 2); x.t = two(h < 22 ? h + 1 : h - 1) + x.t.slice(2); } // not at the same moment
+      b.push(x);
+    }
+    return setDay(setDay(s, from, a, every, today), to, b, every, today);
+  }
+  function copyDay(s, from, to, every, today) { return setDay(s, to, listOn(s, from), every, today); }
+  function clearWeek(s, monday, every, today) {
+    var n = changed(s, today), i;
+    if (every) { n.week = n.week.map(function () { return []; }); n.over = {}; n.since = today; } else for (i = 0; i < 7; i++) n.over[plus(monday, i)] = [];
+    return n;
+  }
+  /** A new normal week with EasyFit's suggestions on these days: [Mon..Sun]. */
+  function setDays(s, days, today) { var n = changed(s, today); n.week = days.map(function (on) { return on ? [{ k: 'auto', t: n.time }] : []; }); n.over = {}; n.since = today; return n; }
+  /** A deleted workout of my own: its days go back to EasyFit's suggestion. */
+  function dropOwn(s, id, today) {
+    var used = false, fix = function (l) { return l.map(function (x) { if (x.k !== 'own' || x.id !== id) return x; used = true; return { k: 'auto', t: x.t, at: x.at }; }); }, n = changed(s, today);
+    n.week = n.week.map(fix); Object.keys(n.over).forEach(function (d) { n.over[d] = fix(n.over[d]); });
+    return used ? n : s;
+  }
+  /** A holiday: from today until a date, 60 days at most. */
+  function pause(s, to, today) { var n = changed(s, today), top = plus(today, 59); n.pauses = n.pauses.filter(function (p) { return p.to < today; }).slice(-50); n.pauses.push({ from: today, to: to > top ? top : to < today ? today : to }); return n; }
+  function unpause(s, today) { var n = changed(s, today); n.pauses = n.pauses.map(function (p) { return p.to >= today ? { from: p.from, to: plus(today, -1) } : p; }).filter(function (p) { return p.from <= p.to; }); n.since = today; return n; }
+  /** People with limits: one session a day and a rest day after it. Gives the dates of the next 5 weeks that break this. */
+  function clashes(s, c, today) {
+    var out = [], before = false;
+    if (!c.limited) return out;
+    for (var k = 0; k < 36; k++) { var d = plus(today, k), n = dayPlan(s, d).list.length; if (n > 1 || n && before) out.push(d); before = n > 0; }
+    return out;
+  }
+  /** Does this change break the rest-day rule where it was fine before? The first date, or ''. */
+  function newClash(old, now, c, today) { var had = clashes(old, c, today); return clashes(now, c, today).filter(function (d) { return had.indexOf(d) < 0; })[0] || ''; }
+  /** The next date with nothing on it and nothing the day before or after. skip: a date that becomes free (the one that moves). */
+  function nextFree(s, d, skip) {
+    var empty = function (x) { return x === skip || !dayPlan(s, x).list.length; };
+    for (var k = 1; k < 29; k++) { var x = plus(d, k); if (x !== skip && !pausedOn(s, x) && empty(x) && empty(plus(x, -1)) && empty(plus(x, 1))) return x; }
+    return '';
+  }
+  function groupsOf(x, mine) {
+    var w;
+    if (x.kind) return [];
+    if (x.k === 'own') { w = (mine || []).filter(function (m) { return m.id === x.id; })[0]; return w ? w.items.filter(function (i) { return BY[i.id] && strength(BY[i.id]) && BY[i.id].group !== 'Core'; }).map(function (i) { return BY[i.id].group; }) : []; }
+    return /^Lower/.test(x.name) ? ['Legs'] : /^Upper/.test(x.name) ? ['Chest', 'Back', 'Shoulders', 'Arms'] : ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs'];
+  }
+  /** Friendly tips about a week, for people without limits. Never a no. */
+  function weekTips(s, monday, mine) {
+    var days = [], out = [], i, g;
+    for (i = 0; i < 8; i++) days.push(dayPlan(s, plus(monday, i), mine).list);
+    for (i = 0; i < 7 && !out.length; i++) { g = days[i].reduce(function (l, x) { return l.concat(groupsOf(x, mine)); }, []); if (days[i + 1].some(function (x) { return groupsOf(x, mine).some(function (y) { return g.indexOf(y) >= 0; }); })) out.push({ k: 'same', i: i }); }
+    if (days.slice(0, 7).every(function (l) { return l.length; })) out.push({ k: 'norest' });
+    return out;
+  }
+  /** The last planned day that was missed, asked only once. null when there is none. */
+  function missed(s, log, now, mine, c) {
+    var t = day(now), on = function (d) { return log.some(function (l) { return l.date === d; }); };
+    for (var k = 1; k < 7; k++) {
+      var d = plus(t, -k); if (d < (s.since || t) || s.asked && d <= s.asked) return null;
+      var l = dayPlan(s, d, mine).list;
+      if (l.length && !on(d) && !(c && c.limited && on(plus(d, -1)))) return l[0];
+    }
+    return null;
+  }
+  /** The exact moments of the reminders for the next 8 weeks: { at, name, t, early }. Only .at goes to the server. */
+  function moments(s, log, now, mine, place) {
+    var out = {}, t = day(now), add = function (d, x, early) { var k = d.toISOString(); if (d > now && (!out[k] || out[k].early)) out[k] = { at: k, name: nameAt(x.name, x.at ? { at: x.at } : place), t: x.t, early: early }; };
+    for (var k = 0; k < 56; k++) {
+      var d = plus(t, k), l = dayPlan(s, d, mine).list, ok = k ? [] : doneOn(l, log.filter(function (e) { return e.date === t; }));
+      l.forEach(function (x, n) {
+        if (ok[n]) return;
+        var at = dateOf(d, x.t), eight = dateOf(d, '08:00'), lead = new Date(at.getTime() - s.lead * 60000);
+        add(lead, x, false);
+        if (!n && lead > eight) add(eight, x, true); // 8 in the morning: you have a workout today
+      });
+    }
+    return Object.keys(out).sort().slice(0, 120).map(function (k) { return out[k]; });
+  }
+  /** The calendar file: a weekly event for each session, without the dates that changed, and single events for those. */
+  function calendar(s, now, mine, place, minsOf) {
+    var DAY = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'], t = day(now), stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), seq = Math.floor(now / 60000), L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//EasyFit//Routine//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:EasyFit'];
+    var loc = function (d) { return d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + 'T' + two(d.getHours()) + two(d.getMinutes()) + '00'; }, text = function (v) { return String(v).replace(/[\r\n]+/g, ' ').replace(/([\\;,])/g, '\\$1'); };
+    var normal = Object.assign({}, s, { over: {}, pauses: [] });
+    function event(uid, x, d, more) {
+      var start = dateOf(d, x.t), end = new Date(start.getTime() + (minsOf(x) || 60) * 60000), name = text(nameAt(x.name, x.at ? { at: x.at } : place)), early = +x.t.slice(0, 2) * 60 + +x.t.slice(3) - 480;
+      L.push('BEGIN:VEVENT', 'UID:easyfit-' + uid + '@easyfit', 'SEQUENCE:' + seq, 'DTSTAMP:' + stamp, 'DTSTART:' + loc(start), 'DTEND:' + loc(end));
+      more.forEach(function (m) { L.push(m); });
+      L.push('SUMMARY:EasyFit: ' + name, 'DESCRIPTION:Open EasyFit to start.', 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:EasyFit: ' + name, 'TRIGGER:-PT' + s.lead + 'M', 'END:VALARM');
+      if (early > s.lead) L.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:EasyFit today: ' + name, 'TRIGGER:-PT' + early + 'M', 'END:VALARM');
+      L.push('END:VEVENT');
+    }
+    for (var k = 0; k < 7; k++) {
+      var d = plus(t, k), i = weekday(d), out = [];
+      for (var w = 0; w < 13; w++) { var e = plus(d, 7 * w); if (s.over[e] || pausedOn(s, e)) out.push(e); }
+      dayPlan(normal, d, mine).list.forEach(function (x, n) { event(DAY[i] + (n || ''), x, d, ['RRULE:FREQ=WEEKLY;BYDAY=' + DAY[i]].concat(out.map(function (e) { return 'EXDATE:' + loc(dateOf(e, x.t)); }))); });
+    }
+    Object.keys(s.over).sort().forEach(function (d) { if (d >= t) dayPlan(s, d, mine).list.forEach(function (x, n) { event(d + '-' + n, x, d, []); }); });
+    L.push('END:VCALENDAR');
+    return L.join('\r\n') + '\r\n';
   }
 
   // ---- Achievements: they reward coming back, never heavier weights or training with pain --------
   function weekOf(d) { var p = d.split('-'); return Math.floor((Date.UTC(+p[0], p[1] - 1, +p[2]) / 864e5 + 3) / 7); } // weeks start on Monday
-  /** Weeks in a row with at least one workout: the best run, and the one going on now. */
-  function streak(log, today) {
-    var weeks = log.map(function (l) { return weekOf(l.date); }).filter(function (w, i, a) { return a.indexOf(w) === i; }).sort(function (a, b) { return a - b; }), best = 0, run = 0;
-    weeks.forEach(function (w, i) { run = i && w === weeks[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); });
-    return { best: best, now: today && weeks.length && weekOf(today) - weeks[weeks.length - 1] <= 1 ? run : 0 };
+  /** Weeks in a row with at least one workout: the best run, and the one going on now. A paused week does not break the row. */
+  function streak(log, today, pauses) {
+    var off = {}; (pauses || []).forEach(function (p) { for (var w = weekOf(p.from); w <= weekOf(p.to); w++) off[w] = 1; });
+    var joined = function (a, b) { for (var w = a + 1; w < b; w++) if (!off[w]) return false; return true; };
+    var weeks = log.map(function (l) { return weekOf(l.date); }).filter(function (w, i, a) { return a.indexOf(w) === i; }).sort(function (a, b) { return a - b; }), best = 0, run = 0, last = weeks[weeks.length - 1];
+    weeks.forEach(function (w, i) { run = i && joined(weeks[i - 1], w) ? run + 1 : 1; best = Math.max(best, run); });
+    return { best: best, now: today && weeks.length && joined(last, weekOf(today)) ? run : 0 };
   }
-  function badges(log) {
+  function badges(log, pauses) {
     var kinds = {}; log.forEach(function (l) { l.items.forEach(function (i) { kinds[i.id] = 1; }); });
-    var n = log.length, w = streak(log).best, k = Object.keys(kinds).length;
+    var n = log.length, w = streak(log, '', pauses).best, k = Object.keys(kinds).length;
     return [['w1', 'First workout', n, 1], ['w5', '5 workouts', n, 5], ['s2', '2 weeks in a row', w, 2], ['k10', '10 exercises tried', k, 10], ['w10', '10 workouts', n, 10], ['s4', '4 weeks in a row', w, 4], ['w25', '25 workouts', n, 25], ['s12', '12 weeks in a row', w, 12], ['w50', '50 workouts', n, 50]]
       .map(function (b) { return { id: b[0], name: b[1], have: Math.min(b[2], b[3]), need: b[3], got: b[2] >= b[3] }; });
   }
@@ -660,6 +888,17 @@ globalThis.EasyPlan = (function () {
     function date(v) { return v == null || v === '' ? '' : typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(new Date(v)) ? v : bad(); }
     function text(max) { return function (v) { return v == null ? '' : typeof v === 'string' ? v.slice(0, max) : bad(); }; }
     function map(v, keys, f) { var out = {}; v = obj(v); Object.keys(v).forEach(function (k) { if (keys.indexOf(k) < 0) bad(); out[k] = f(v[k]); }); return out; }
+    function clock(v) { return typeof v === 'string' && TIME.test(v) ? v : bad(); }
+    function readOwn(w) {
+      return { id: /^w\w{1,20}$/.test(w.id) ? w.id : bad(), name: must(text(40))(w.name), items: list(w.items, function (i) { return { id: must(one(Object.keys(BY)))(i.id), sets: num(1, 10, 2)(i.sets), reps: num(1, 30, 10)(i.reps), rest: num(0, 300, 60)(i.rest), secs: num(5, 120)(i.secs), mins: num(1, 60)(i.mins) }; }, OWN_ITEMS) };
+    }
+    function readSession(x) {
+      var s = { k: must(one(['auto', 'easy', 'own', 'cardio', 'stretch']))(x.k), t: clock(x.t), at: one(['gym', 'home'])(x.at) };
+      if (s.k === 'own') s.id = /^w\w{1,20}$/.test(x.id) ? x.id : bad();
+      else if (s.k === 'cardio') { s.act = must(one(EX.filter(function (e) { return e.kind === 'cardio'; }).map(function (e) { return e.id; })))(x.act); s.mins = must(num(1, 60))(x.mins); }
+      else if (x.n) s.n = one(s.k === 'stretch' ? Object.keys(STRETCH) : Object.keys(ROUTINES))(x.n); else if (s.k !== 'auto') bad();
+      return s;
+    }
     try {
       if (!o || o.app !== 'easyfit' || o.v !== 1 || !o.health) bad();
       var h = obj(o.health), t = obj(o.training), sc = obj(h.scan), rp = obj(h.report), ids = Object.keys(BY), areas = Object.keys(AREAS), kg = num(0, 500, 0), yn = one(['yes', 'no']);
@@ -679,17 +918,25 @@ globalThis.EasyPlan = (function () {
           badges: map(t.badges, badges([]).map(function (b) { return b.id; }), must(date)), notes: map(t.notes, ids, text(60)),
           log: list(t.log, function (l) {
             var e = {
-              date: must(date)(l.date), name: must(one(NAMES))(l.name), feel: one(['easy', 'good', 'hard'])(l.feel), pain: num(0, 10, 0)(l.pain), base: num(0, 10)(l.base),
+              date: must(date)(l.date), name: l.own === true ? must(text(40))(l.name) : must(one(NAMES))(l.name), feel: one(['easy', 'good', 'hard'])(l.feel), pain: num(0, 10, 0)(l.pain), base: num(0, 10)(l.base),
               ask: l.ask === true, bad: l.bad === true, items: list(l.items, function (i) { return { id: must(one(ids))(i.id), kg: kg(i.kg), sets: num(0, 20, 0)(i.sets), mins: num(0, 300, 0)(i.mins), done: num(0, 20, 0)(i.done) }; })
             };
             if (l.next) { e.next = one(['same', 'more', 'worse'])(l.next); e.nextOn = date(l.nextOn); }
+            if (l.own === true) e.own = true;
+            if (l.lim === true) e.lim = true;
             if (l.kind) e.kind = one(['cardio', 'stretch'])(l.kind);
             if (l.secs) e.secs = num(0, 14400)(l.secs);
             return e;
-          })
+          }, 1000)
         },
+        mine: !o.mine ? null : { at: one(['gym', 'home'])(o.mine.at) || 'gym', gear: o.mine.gear == null ? null : list(o.mine.gear, must(one(['band', 'dumbbell'])), 2), own: list(o.mine.own, readOwn, OWN_MAX) },
         saved: map(o.saved, ids, function (v) { return v === true; }),
-        schedule: !o.schedule ? null : {
+        schedule: !o.schedule ? null : o.schedule.week ? {
+          week: Array.isArray(o.schedule.week) && o.schedule.week.length === 7 ? o.schedule.week.map(function (l) { return list(l, readSession, 2); }) : bad(),
+          over: (function (v) { var out = {}; v = obj(v); Object.keys(v).slice(-400).forEach(function (d) { out[must(date)(d)] = list(v[d], readSession, 2); }); return out; })(o.schedule.over),
+          pauses: list(o.schedule.pauses, function (p) { return { from: must(date)(p.from), to: must(date)(p.to) }; }, 60).filter(function (p) { return p.from <= p.to && p.to <= plus(p.from, 60); }),
+          time: must(clock)(o.schedule.time), lead: [0, 15, 30, 60].indexOf(o.schedule.lead) >= 0 ? o.schedule.lead : bad()
+        } : {
           days: Array.isArray(o.schedule.days) && o.schedule.days.length === 7 ? o.schedule.days.map(function (d) { return d === true; }) : bad(),
           time: /^([01]\d|2[0-3]):[0-5]\d$/.test(o.schedule.time) ? o.schedule.time : bad(), lead: [0, 15, 30, 60].indexOf(o.schedule.lead) >= 0 ? o.schedule.lead : bad()
         }
@@ -706,7 +953,7 @@ globalThis.EasyPlan = (function () {
     if (mine.health && guest.health) out.health = joinHealth(mine.health, guest.health);
     if (mine.training && guest.training) out.training = joinTraining(mine.training, guest.training);
     if (mine.saved && guest.saved) out.saved = Object.assign({}, guest.saved, mine.saved);
-    if (mine.mine && guest.mine) out.mine = Object.assign({}, guest.mine, mine.mine);
+    if (mine.mine && guest.mine) { out.mine = Object.assign({}, guest.mine, mine.mine); out.mine.own = (mine.mine.own || []).concat((guest.mine.own || []).filter(function (w) { return !(mine.mine.own || []).some(function (m) { return m.id === w.id; }); })).slice(0, OWN_MAX); }
     return out;
   }
   function byDate(k) { return function (a, b) { return a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0; }; }
@@ -744,7 +991,7 @@ globalThis.EasyPlan = (function () {
     t.easier = !!(a.easier || b.easier);
     // A physio visit clears earlier warnings: only when both know about one.
     t.physio = a.physio && b.physio ? early(a.physio, b.physio) : '';
-    t.log = (b.log || []).concat(a.log || []).sort(byDate('date')).slice(-300);
+    t.log = (b.log || []).concat(a.log || []).sort(byDate('date')).slice(-1000);
     return t;
   }
 
@@ -768,6 +1015,9 @@ globalThis.EasyPlan = (function () {
   return {
     AREAS: AREAS, MOVES: MOVES, STOPS: STOPS, EX: EX, BY: BY, routineNames: routineNames, missing: missing, check: check, blocked: blocked,
     gentle: gentle, safe: safe, fits: fits, strength: strength, nameAt: nameAt, STRETCH: STRETCH, NAMES: NAMES, cardio: cardio, cardioMins: cardioMins, stretch: stretch, stepKg: stepKg, capKg: capKg, item: item, build: build, minutes: minutes, swaps: swaps, bestDays: bestDays, rhythm: rhythm,
+    own: own, OWN_MAX: OWN_MAX, OWN_ITEMS: OWN_ITEMS, shorter: shorter, waiting: waiting, dayState: dayState, day: day, dateOf: dateOf, plus: plus, weekday: weekday,
+    schedule: schedule, dayPlan: dayPlan, doneOn: doneOn, setDay: setDay, moveTo: moveTo, copyDay: copyDay, listOn: listOn, clearWeek: clearWeek, setDays: setDays, dropOwn: dropOwn, pause: pause, unpause: unpause, pausedOn: pausedOn,
+    clashes: clashes, newClash: newClash, nextFree: nextFree, weekTips: weekTips, missed: missed, moments: moments, calendar: calendar,
     tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, join: join, healthTalk: healthTalk
   };
 })();

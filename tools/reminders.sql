@@ -3,17 +3,18 @@
 create extension if not exists pg_net;
 create extension if not exists pg_cron;
 
--- One row for each phone. Only the gym days, time and time zone: no health data.
+-- The first version kept days and one time. Phones send their new list the next time EasyFit opens.
+do $$ begin
+  if to_regclass('public.reminders') is not null and not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'reminders' and column_name = 'times') then
+    drop table public.reminders;
+  end if;
+end $$;
+
+-- One row for each phone. Only the moments to send a reminder: not what is planned, no health data.
 create table if not exists public.reminders (
   endpoint text primary key check (length(endpoint) < 1000 and endpoint like 'https://%'),
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
-  days smallint[] not null check (cardinality(days) <= 7 and days <@ array[1,2,3,4,5,6,7]::smallint[]), -- 1 = Monday
-  mins smallint not null check (mins between 0 and 1439), -- workout time, minutes after midnight
-  lead smallint not null check (lead between 0 and 60),
-  tz text not null check (length(tz) < 64),
-  skip date, -- already trained that day
-  sent_lead date,
-  sent_morning date,
+  times timestamptz[] not null check (cardinality(times) <= 120 and array_position(times, null) is null),
   seen timestamptz not null default now()
 );
 alter table public.reminders enable row level security;
@@ -24,7 +25,6 @@ grant select, insert, update, delete on public.reminders to authenticated;
 
 create or replace function public.reminders_check() returns trigger language plpgsql set search_path = '' as $$
 begin
-  perform now() at time zone new.tz; -- a wrong time zone stops here, not in the timer
   new.seen := now();
   if tg_op = 'INSERT' and (select count(*) from public.reminders r where r.user_id = new.user_id and r.endpoint <> new.endpoint) >= 10 then
     raise exception 'too many phones';
@@ -32,33 +32,21 @@ begin
   return new;
 end $$;
 drop trigger if exists reminders_check on public.reminders;
-create trigger reminders_check before insert or update of endpoint, user_id, days, mins, lead, tz, skip on public.reminders for each row execute function public.reminders_check();
+create trigger reminders_check before insert or update of endpoint, user_id, times on public.reminders for each row execute function public.reminders_check();
 
 create schema if not exists easyfit_private;
 revoke all on schema easyfit_private from public;
 
 -- Who gets a reminder now, each one only once. A reminder can be up to 15 minutes late, never later.
 create or replace function easyfit_private.due(at timestamptz) returns setof text language sql set search_path = '' as $$
-  with hit as (
-    select r.endpoint, o.day
-    from public.reminders r
-    cross join lateral (select (at at time zone r.tz) + make_interval(mins => r.lead) as t) x
-    cross join lateral (values (x.t::date), (x.t::date - 1)) o(day)
-    where extract(isodow from o.day)::smallint = any(r.days)
-      and x.t >= o.day + make_interval(mins => r.mins) and x.t < o.day + make_interval(mins => r.mins + 15)
-      and r.sent_lead is distinct from o.day and r.skip is distinct from o.day
-  ), a as (
-    update public.reminders r set sent_lead = hit.day from hit where r.endpoint = hit.endpoint returning r.endpoint
-  ), b as (
-    -- 8 in the morning: you have a workout today.
-    update public.reminders r set sent_morning = (at at time zone r.tz)::date
-    where extract(isodow from at at time zone r.tz)::smallint = any(r.days)
-      and (at at time zone r.tz)::time >= '08:00' and (at at time zone r.tz)::time < '08:15'
-      and r.mins - 480 > r.lead
-      and r.sent_morning is distinct from (at at time zone r.tz)::date and r.skip is distinct from (at at time zone r.tz)::date
+  with old as (
+    select r.endpoint, r.times from public.reminders r where exists (select 1 from unnest(r.times) t where t <= at) for update
+  ), upd as (
+    -- What has passed goes out of the list, so it can never be sent twice.
+    update public.reminders r set times = array(select t from unnest(old.times) t where t > at order by t) from old where r.endpoint = old.endpoint
     returning r.endpoint
   )
-  select endpoint from a union select endpoint from b;
+  select old.endpoint from old join upd using (endpoint) where exists (select 1 from unnest(old.times) t where t <= at and t > at - interval '15 minutes');
 $$;
 create or replace function easyfit_private.send_reminders() returns void language plpgsql security definer set search_path = '' as $$
 declare list jsonb;
