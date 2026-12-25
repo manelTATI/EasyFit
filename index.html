@@ -29,7 +29,7 @@ body{background:#DCE4F7;font-family:-apple-system,'SF Pro Text',system-ui,Roboto
 .flame{animation:flame .35s cubic-bezier(.34,1.56,.64,1)}@keyframes flame{from{transform:scale(.6)}}
 .knob{transition:transform .25s cubic-bezier(.34,1.4,.64,1)}
 .duo{display:flex;gap:8px}.duo>*{flex:1 1 0!important;min-width:0;padding-left:8px!important;padding-right:8px!important}
-.demo{height:190px}@media (max-height:740px){.demo{height:116px}}
+.demo{height:190px}@media (max-height:740px){.demo{height:76px}}
 .hit{position:relative}.hit::after{content:'';position:absolute;inset:-8px}
 #clock,.tn{font-variant-numeric:tabular-nums}
 .enter{animation:efIn .3s cubic-bezier(.34,1.4,.64,1)}
@@ -464,7 +464,7 @@ h1,h2,p{margin:0}
       var m = x[1], no = x[0];
       return '<a href="#tutorial-' + m.id + '" class="tap" style="position:relative;display:block;height:210px;text-decoration:none;color:#0F1220"><img src="' + pic(m.id) + '" alt="" loading="lazy" style="display:block;width:175px;height:175px;border-radius:32px;object-fit:cover;' + (no ? 'filter:grayscale(1);opacity:.55' : '') + '">' +
         (no ? '<span style="position:absolute;left:10px;top:10px;padding:5px 12px;border-radius:999px;background:#FFE8A3;font-size:13px;line-height:18px;font-weight:700">Not for you now</span>' : '') +
-        '<span style="position:absolute;left:7px;top:146px;width:161px;height:58px;padding:9px 13px;border-radius:24px;' + GL + 'background:rgba(255,255,255,.78)"><span style="display:block;font-size:15px;line-height:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + m.name + '</span><span style="display:block;font-size:14px;line-height:19px;color:#3B4258">' + m.muscle + '</span></span></a>';
+        '<span style="position:absolute;left:7px;bottom:6px;width:161px;min-height:58px;padding:9px 13px;border-radius:24px;' + GL + 'background:rgba(255,255,255,.78)"><span style="display:block;font-size:15px;line-height:20px;font-weight:700">' + m.name + '</span><span style="display:block;font-size:14px;line-height:19px;color:#3B4258">' + m.muscle + '</span></span></a>';
     }).join('');
   }
   screens.machines = function () {
