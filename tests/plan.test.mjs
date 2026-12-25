@@ -136,3 +136,53 @@ test('health messages stay on the phone, training messages go to the coach', () 
   for (const t of ['The lat pulldown is busy', 'How heavy should I go?', 'How long should I rest?', 'Combien de séries pour le dos ?', 'what muscles does the seated row work', 'normal pace on the bike?', 'How do I hold the bar?']) assert.equal(P.healthTalk(t), null, t);
   assert.deepEqual(P.healthTalk("J'ai mal au genou").areas, ['knee']);
 });
+
+// ---- Home, cardio, stretching ----
+const HOME = [[], ['band'], ['band', 'dumbbell']].map((gear) => ({ at: 'home', gear }));
+test('58 exercises, and the ones for home need nothing they do not have', () => {
+  assert.equal(P.EX.length, 58);
+  assert.equal(new Set(P.EX.map((e) => e.id)).size, 58);
+  for (const e of P.EX) assert.ok(e.place === 'gym' || e.place === 'both', e.id);
+  for (const id of ['leg-press', 'bike', 'elliptical', 'rowing', 'db-curl', 'band-row']) assert.ok(!P.fits(id, HOME[0]), id);
+  assert.ok(P.fits('band-row', HOME[1]) && !P.fits('db-curl', HOME[1]) && P.fits('db-curl', HOME[2]) && P.fits('leg-press', { at: 'gym' }));
+});
+test('home workouts: 20 people with a limit, with any equipment, get 5 safe exercises or more', () => {
+  const areas = ['neck', 'shoulder', 'elbow', 'wrist', 'back', 'hip', 'knee', 'ankle', 'belly', 'chest'];
+  const people = [...areas.map((a) => surgery(a, 200, 'yes')), ...areas.filter((a) => a !== 'chest').map((a) => pain(a, 5)), surgery('chest', 800, 'yes')];
+  assert.equal(people.length, 20);
+  for (const h of people) for (const place of HOME) for (const name of ['Home A', 'Home B']) {
+    const c = P.check(h, NOW), p = P.build(name, h, c, {}, NOW, place), main = p.items.filter((i) => !i.mins);
+    assert.ok(main.length >= 5, `${JSON.stringify(h.surgeries || h.pains)} ${place.gear} ${name}: ${main.length}`);
+    for (const i of p.items) { assert.equal(P.blocked(i.id, c, {}, NOW), ''); assert.ok(P.fits(i.id, place), i.id); }
+  }
+});
+test('strength workouts never fill up with stretches or cardio', () => {
+  for (const h of [person(), pain('shoulder', 5), surgery('knee', 200, 'yes')]) for (const p of plans(h)) assert.ok(p.items.filter((i) => !i.mins).every((i) => P.strength(P.BY[i.id])));
+});
+test('dumbbells: steps of 1 kg, and two of them share the limit', () => {
+  const h = person({ limitKg: 5 }), c = P.check(h, NOW), at = (id, kg, x = c) => P.item(id, h, x, { lift: { [id]: kg } }).kg;
+  assert.equal(at('db-curl', 9), 2); // 5 kg for both hands: 2.5 each, so 2
+  assert.equal(at('db-row', 9), 5);
+  const low = P.check(person({ report: { avoid: [], maxKg: 1.5 } }), NOW);
+  assert.ok(P.blocked('db-curl', low) && !P.blocked('db-row', low) && P.blocked('leg-press', low));
+  const up = (feel) => P.adapt({ feel, pain: 0, items: [{ id: 'db-row', kg: 3, sets: 3, done: 3 }] }, h, c, {}).lift['db-row'];
+  assert.deepEqual([up('easy'), up('good')], [4, 3]);
+});
+test('cardio: 20 minutes at most for new people, over 65 and with limits', () => {
+  for (const [h, top] of [[person(), 30], [person({ exp: 'new' }), 20], [person({ age: 70 }), 20], [pain('neck', 2), 20]]) {
+    const c = P.check(h, NOW);
+    assert.equal(P.cardioMins(h, c).slice(-1)[0], top);
+    assert.equal(P.cardio('walk', 60, h, c, {}, NOW).items[0].mins, top);
+  }
+  const knee = surgery('knee', 200, 'yes');
+  assert.equal(P.cardio('run', 10, knee, P.check(knee, NOW), {}, NOW).items.length, 0);
+  assert.equal(P.cardio('bike', 10, person(), P.check(person(), NOW), {}, NOW, HOME[0]).items.length, 0);
+});
+test('stretching: about 10 and 6 minutes, only what is safe, and it never changes the weights', () => {
+  const c = P.check(person(), NOW), mins = Object.keys(P.STRETCH).map((n) => P.stretch(n, person(), c, {}, NOW).mins);
+  assert.deepEqual(mins, [10, 6, 6]);
+  const h = surgery('knee', 200, 'yes'), k = P.check(h, NOW);
+  for (const n of Object.keys(P.STRETCH)) for (const i of P.stretch(n, h, k, {}, NOW).items) assert.equal(P.blocked(i.id, k, {}, NOW), '');
+  assert.equal(P.stretch('Full body stretch', person({ stops: ['chest'] }), P.check(person({ stops: ['chest'] }), NOW), {}).items.length, 0);
+  assert.deepEqual(P.adapt({ kind: 'stretch', feel: 'easy', pain: 0, items: [] }, h, k, { lift: { 'leg-press': 10 }, easier: true }), { lift: { 'leg-press': 10 }, easier: true });
+});

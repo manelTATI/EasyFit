@@ -25,7 +25,8 @@ globalThis.EasyPlan = (function () {
 
   // ---- Exercises --------------------------------------------------------------------------
   // load: how much the exercise asks of each area. 1 = gentle, 2 = medium, 3 = hard. Not listed = nothing.
-  // kg: first weight. No kg means body weight, a band or minutes.
+  // kg: first weight. No kg means body weight, a band or minutes. Dumbbells: the weight of ONE dumbbell; two: one in each hand.
+  // place: 'gym' or 'both' (also at home). secs: hold for this long. sides: 2 = left, then right. one: it has only one picture.
   var EX = [
     { id: 'chest-press', name: 'Chest press', muscle: 'Chest, triceps', group: 'Chest', picks: ['Chest'], kind: 'machine', kg: 10,
       load: { shoulder: 2, elbow: 2, wrist: 2, chest: 3, neck: 1, back: 1, belly: 1 }, moves: ['push', 'grip'],
@@ -165,27 +166,233 @@ globalThis.EasyPlan = (function () {
       setup: ['Go on your hands and knees on a mat', 'Hands under shoulders, knees under hips', 'Look at the floor'],
       steps: ['Reach one arm forward and the other leg back', 'Hold for two seconds', 'Come back, then change side'],
       mistake: 'Turning the hips. Lift your leg lower.' },
-    { id: 'bike', name: 'Easy cycling', muscle: 'Heart and legs', group: 'Cardio', picks: [], kind: 'cardio', mins: 5,
+    { id: 'bike', name: 'Easy cycling', muscle: 'Heart and legs', group: 'Cardio', picks: [], kind: 'cardio', one: true, mins: 5,
       load: { knee: 1, hip: 1, ankle: 1, back: 1, wrist: 1, neck: 1 }, moves: [],
       about: 'Easy on your joints. Good to warm up.',
       setup: ['Set the saddle so your knee stays a little bent at the bottom', 'Sit tall', 'Pick an easy level'],
       steps: ['Pedal at a pace where you can still talk', 'Keep your shoulders relaxed', 'Slow down for the last minute'],
       mistake: 'Pushing a hard level slowly. An easier level is kinder to your knees.' },
-    { id: 'walk', name: 'Walking', muscle: 'Heart and legs', group: 'Cardio', picks: [], kind: 'cardio', mins: 5,
+    { id: 'walk', name: 'Walking', muscle: 'Heart and legs', group: 'Cardio', picks: [], kind: 'cardio', one: true, mins: 5,
       load: { knee: 1, hip: 1, ankle: 1, back: 1 }, moves: ['stand'],
       about: 'Simple and gentle, on the treadmill or outside.',
       setup: ['Start slowly', 'Stand tall', 'Look ahead, not at your feet'],
       steps: ['Walk at a pace where you can still talk', 'Let your arms swing', 'Slow down for the last minute'],
       mistake: 'Holding on to the treadmill. Go slower instead.' },
-    { id: 'elliptical', name: 'Elliptical', muscle: 'Heart, whole body', group: 'Cardio', picks: [], kind: 'cardio', mins: 5,
+    { id: 'elliptical', name: 'Elliptical', muscle: 'Heart, whole body', group: 'Cardio', picks: [], kind: 'cardio', one: true, mins: 5,
       load: { knee: 2, hip: 2, ankle: 2, back: 1, shoulder: 1, elbow: 1, wrist: 1, chest: 1 }, moves: ['stand', 'grip'],
       about: 'Moves your arms and legs without impact.',
       setup: ['Step on one foot at a time', 'Hold the fixed handles first', 'Pick an easy level'],
       steps: ['Keep your whole foot on the plate', 'Push and pull the handles', 'Stay at a pace where you can still talk'],
-      mistake: 'Leaning on the handles. Stand tall.' }
+      mistake: 'Leaning on the handles. Stand tall.' },
+    // Home strength: body weight
+    { id: 'incline-push-up', name: 'Incline push-up', muscle: 'Chest, triceps', group: 'Chest', picks: ['Chest'], kind: 'body', place: 'both',
+      load: { shoulder: 2, elbow: 2, wrist: 2, chest: 3, back: 1, belly: 2, neck: 1, ankle: 1 }, moves: ['push', 'stand'],
+      about: 'A push-up with your hands on a bench or a table. Easier than on the floor.',
+      setup: ['Pick a bench, a sofa or a table that cannot slide', 'Put your hands on the edge, a bit wider than your shoulders', 'Step back until your body is one straight line'],
+      steps: ['Bend your elbows and bring your chest to the edge', 'Stop for one second', 'Push back until your arms are almost straight'],
+      mistake: 'Letting the hips drop. Squeeze your belly, or use a higher edge.' },
+    { id: 'knee-push-up', name: 'Knee push-up', muscle: 'Chest, triceps', group: 'Chest', picks: ['Chest'], kind: 'body', place: 'both',
+      load: { shoulder: 2, elbow: 2, wrist: 3, chest: 3, back: 1, belly: 2, knee: 2, neck: 1 }, moves: ['push', 'floor', 'kneel'],
+      about: 'A push-up with your knees on the floor.',
+      setup: ['Kneel on a mat or a folded towel', 'Put your hands under your shoulders, a bit wider', 'Walk your hands forward until your body is straight from head to knees'],
+      steps: ['Bend your elbows and lower your chest', 'Stop just above the floor', 'Push back up slowly'],
+      mistake: 'Lifting the hips to the ceiling. Keep head, hips and knees in one line.' },
+    { id: 'chair-squat', name: 'Chair squat', muscle: 'Quads, glutes', group: 'Legs', picks: [], kind: 'body', place: 'both',
+      load: { knee: 2, hip: 2, ankle: 2, back: 1, belly: 1, chest: 1 }, moves: ['kneebend', 'hipload', 'ankleload', 'stand'],
+      about: 'Sit down and stand up. Good for legs and balance.',
+      setup: ['Put a strong chair against a wall', 'Stand in front of it, feet as wide as your shoulders', 'Hold your arms in front of you'],
+      steps: ['Push your hips back and go down slowly', 'Touch the chair lightly, do not drop', 'Push through your whole foot and stand up'],
+      mistake: 'Letting the knees fall inward. Keep them above your toes.' },
+    { id: 'step-up', name: 'Step-up', muscle: 'Quads, glutes', group: 'Legs', picks: [], kind: 'body', place: 'both',
+      load: { knee: 3, hip: 3, ankle: 2, back: 1, belly: 1, chest: 1 }, moves: ['kneebend', 'hipload', 'ankleload', 'stand'],
+      about: 'Going up one step, one leg at a time.',
+      setup: ['Use a low, solid step or the bottom stair', 'Stand near a wall or rail for balance', 'Put one whole foot on the step'],
+      steps: ['Push through that foot and stand up on the step', 'Stop for one second', 'Step down slowly, then change leg'],
+      mistake: 'Jumping up from the back foot. Let the front leg do the work.' },
+    { id: 'wall-sit', name: 'Wall sit', muscle: 'Quads', group: 'Legs', picks: [], kind: 'body', place: 'both', secs: 20, one: true,
+      load: { knee: 3, hip: 2, ankle: 2, back: 1, belly: 2, chest: 2 }, moves: ['kneebend', 'hipload', 'ankleload', 'stand'],
+      about: 'You sit against a wall and hold.',
+      setup: ['Stand with your back against a wall', 'Walk your feet forward, as wide as your hips', 'Wear shoes that do not slip'],
+      steps: ['Slide down until it feels like work, no lower than a chair', 'Hold still and keep breathing', 'Slide up slowly at the end'],
+      mistake: 'Holding your breath. Breathe slowly the whole time.' },
+    { id: 'side-leg-lift', name: 'Side leg lift', muscle: 'Side glutes', group: 'Legs', picks: [], kind: 'body', place: 'both',
+      load: { hip: 2, knee: 1, back: 1, shoulder: 1, elbow: 1, neck: 1 }, moves: ['floor', 'hipload'],
+      about: 'Works the side of your hips, lying down.',
+      setup: ['Lie on your side, legs straight', 'Rest your head on your arm', 'Bend the bottom leg a little for balance'],
+      steps: ['Lift the top leg slowly, not very high', 'Stop for one second', 'Lower slowly, then change side'],
+      mistake: 'Rolling back. Keep your hips one above the other.' },
+    { id: 'standing-leg-lift', name: 'Standing leg lift', muscle: 'Side glutes', group: 'Legs', picks: [], kind: 'body', place: 'both',
+      load: { hip: 2, knee: 1, ankle: 2, back: 1 }, moves: ['stand', 'hipload', 'ankleload'],
+      about: 'Works the side of your hips, standing up.',
+      setup: ['Stand next to a wall or a chair', 'Hold it with one hand', 'Stand tall, feet together'],
+      steps: ['Lift the outside leg to the side', 'Stop for one second', 'Lower slowly, then change side'],
+      mistake: 'Leaning to the other side. Lift the leg less high.' },
+    { id: 'plank', name: 'Plank', muscle: 'Abs, core', group: 'Core', picks: ['Abs'], kind: 'body', place: 'both', secs: 20, one: true,
+      load: { back: 2, belly: 3, shoulder: 2, elbow: 2, wrist: 1, chest: 2, neck: 1, hip: 1, ankle: 1 }, moves: ['floor', 'kneel', 'push', 'backload'],
+      about: 'You hold your body in one straight line.',
+      setup: ['Lie on your belly on a mat', 'Put your elbows under your shoulders', 'Put your toes on the floor'],
+      steps: ['Lift your body into one straight line', 'Squeeze your belly and glutes, and hold', 'Keep breathing, then come down slowly'],
+      mistake: 'Letting the lower back sink. Stop earlier, or put your knees down.' },
+    // Home strength: band or dumbbells. kg is the weight of ONE dumbbell.
+    { id: 'band-pull-apart', name: 'Band pull-apart', muscle: 'Rear shoulders', group: 'Shoulders', picks: [], kind: 'band', place: 'both',
+      load: { shoulder: 2, elbow: 1, wrist: 1, neck: 2, chest: 2, back: 1 }, moves: ['open', 'pull', 'stand'],
+      about: 'Opens your chest and works the back of your shoulders.',
+      setup: ['Hold a light band in front of you at chest height', 'Hands as wide as your shoulders', 'Stand tall, arms almost straight'],
+      steps: ['Pull the band apart', 'Squeeze your shoulder blades for one second', 'Come back slowly'],
+      mistake: 'Lifting the shoulders to the ears. Keep them low, or use a lighter band.' },
+    { id: 'db-floor-press', name: 'Dumbbell floor press', muscle: 'Chest, triceps', group: 'Chest', picks: ['Chest'], kind: 'dumbbell', two: true, place: 'both', kg: 3,
+      load: { shoulder: 2, elbow: 2, wrist: 2, chest: 3, neck: 1, back: 1, belly: 1 }, moves: ['push', 'grip', 'floor'],
+      about: 'A chest press lying on the floor. The floor protects your shoulders.',
+      setup: ['Lie on your back, knees bent', 'Hold one dumbbell in each hand above your chest', 'Keep your elbows a little away from your body'],
+      steps: ['Lower until your elbows touch the floor softly', 'Stop for one second', 'Push up until your arms are almost straight'],
+      mistake: 'Dropping the elbows on the floor. Go down slowly.' },
+    { id: 'db-row', name: 'Dumbbell row', muscle: 'Upper back', group: 'Back', picks: ['Lats'], kind: 'dumbbell', place: 'both', kg: 3,
+      load: { shoulder: 2, elbow: 2, wrist: 2, back: 2, neck: 1, chest: 2, belly: 2, hip: 1, knee: 2 }, moves: ['pull', 'grip', 'backload', 'kneel'],
+      about: 'Works your back, one arm at a time.',
+      setup: ['Put one hand and one knee on a bench or sofa', 'Keep your back flat', 'Hold the dumbbell with a straight arm'],
+      steps: ['Pull your elbow up along your side', 'Stop for one second', 'Lower slowly, then change side'],
+      mistake: 'Turning the body to lift the weight. Use a lighter dumbbell.' },
+    { id: 'db-curl', name: 'Dumbbell curl', muscle: 'Biceps', group: 'Arms', picks: ['Biceps'], kind: 'dumbbell', two: true, place: 'both', kg: 2,
+      load: { elbow: 3, wrist: 2, shoulder: 1, neck: 1, chest: 1, back: 1, belly: 1 }, moves: ['pull', 'grip', 'stand'],
+      about: 'Works the front of your arms.',
+      setup: ['Stand tall, one dumbbell in each hand', 'Palms forward', 'Keep your elbows against your sides'],
+      steps: ['Bend your elbows and lift the dumbbells', 'Stop for one second', 'Lower slowly'],
+      mistake: 'Swinging the body. Use a lighter weight.' },
+    { id: 'db-side-raise', name: 'Dumbbell side raise', muscle: 'Side shoulders', group: 'Shoulders', picks: [], kind: 'dumbbell', two: true, place: 'both', kg: 1,
+      load: { shoulder: 3, neck: 2, elbow: 1, wrist: 2, chest: 2, back: 1 }, moves: ['open', 'grip', 'stand'],
+      about: 'Works the side of your shoulders. Very light weights are enough.',
+      setup: ['Stand tall, one dumbbell in each hand', 'Bend your elbows a little', 'Keep your shoulders low'],
+      steps: ['Lift your arms to the side, no higher than your shoulders', 'Stop for one second', 'Lower slowly'],
+      mistake: 'Lifting too high or too heavy. Stop at shoulder height.' },
+    { id: 'db-goblet-squat', name: 'Goblet squat', muscle: 'Quads, glutes', group: 'Legs', picks: [], kind: 'dumbbell', place: 'both', kg: 4,
+      load: { knee: 3, hip: 3, ankle: 2, back: 2, belly: 2, chest: 2, shoulder: 2, elbow: 2, wrist: 2, neck: 1 }, moves: ['kneebend', 'hipload', 'ankleload', 'backload', 'grip', 'stand'],
+      about: 'A squat with one dumbbell in front of your chest.',
+      setup: ['Hold one dumbbell with both hands, close to your chest', 'Stand with your feet as wide as your shoulders', 'Turn your toes out a little'],
+      steps: ['Push your hips back and bend your knees', 'Go down only as far as it feels good', 'Push through your whole foot and stand up'],
+      mistake: 'Rounding the back. Keep your chest up and go less low.' },
+    // Cardio
+    { id: 'march', name: 'Marching on the spot', muscle: 'Heart and legs', group: 'Cardio', picks: [], kind: 'cardio', place: 'both', mins: 5, one: true,
+      load: { knee: 1, hip: 2, ankle: 1, back: 1, chest: 1 }, moves: ['stand', 'hipload'],
+      about: 'Walking on the spot. No equipment needed.',
+      setup: ['Stand tall on a flat floor', 'Wear shoes that do not slip', 'Keep a wall or chair close for balance'],
+      steps: ['Lift one knee, then the other', 'Let your arms swing', 'Slow down for the last minute'],
+      mistake: 'Leaning back. Lift your knees less high.' },
+    { id: 'jumping-jacks', name: 'Jumping jacks', muscle: 'Heart, whole body', group: 'Cardio', picks: [], kind: 'cardio', place: 'both', mins: 3,
+      load: { knee: 3, hip: 3, ankle: 3, back: 2, belly: 2, chest: 3, shoulder: 2, elbow: 1, neck: 2 }, moves: ['overhead', 'stand', 'ankleload', 'hipload', 'kneebend'],
+      about: 'Jumps with open arms and legs. This one is hard on the joints.',
+      setup: ['Pick a flat floor with space around you', 'Wear sport shoes', 'Stand with your feet together, arms down'],
+      steps: ['Jump and open your arms and legs', 'Jump back and close them', 'Land softly with bent knees'],
+      mistake: 'Landing hard. Go slower, or step to the side and do not jump.' },
+    { id: 'run', name: 'Easy run', muscle: 'Heart and legs', group: 'Cardio', picks: [], kind: 'cardio', place: 'both', mins: 5, one: true,
+      load: { knee: 3, hip: 3, ankle: 3, back: 2, belly: 2, chest: 3, neck: 2 }, moves: ['stand', 'ankleload', 'hipload', 'kneebend'],
+      about: 'A slow run where you can still talk.',
+      setup: ['Wear running shoes', 'Walk for two minutes first', 'Pick a flat and even way'],
+      steps: ['Take short, light steps', 'Stay at a pace where you can still talk', 'Walk for the last minute'],
+      mistake: 'Starting too fast. Slow down until you can talk.' },
+    { id: 'incline-walk', name: 'Uphill walk', muscle: 'Heart, glutes', group: 'Cardio', picks: [], kind: 'cardio', place: 'gym', mins: 5, one: true,
+      load: { knee: 2, hip: 2, ankle: 2, back: 1, chest: 2 }, moves: ['stand', 'ankleload', 'hipload'],
+      about: 'Walking uphill on the treadmill. Hard work without running.',
+      setup: ['Start flat and slow', 'Put on the safety clip', 'Raise the slope a little at a time'],
+      steps: ['Walk with your whole foot on the belt', 'Stand tall and let your arms swing', 'Make it flat again for the last minute'],
+      mistake: 'Hanging on the handles. Lower the slope instead.' },
+    { id: 'rowing', name: 'Rowing machine', muscle: 'Heart, whole body', group: 'Cardio', picks: [], kind: 'cardio', place: 'gym', mins: 5,
+      load: { knee: 2, hip: 2, ankle: 2, back: 3, belly: 2, chest: 2, shoulder: 2, elbow: 2, wrist: 2, neck: 1 }, moves: ['pull', 'grip', 'backload', 'kneebend', 'hipload'],
+      about: 'Works your legs, back and arms together.',
+      setup: ['Fix your feet with the straps', 'Pick an easy level', 'Sit tall and hold the handle'],
+      steps: ['Push with your legs first', 'Then pull the handle to your lower ribs', 'Go back slowly: arms, body, legs'],
+      mistake: 'Pulling with a round back. Sit tall and push with the legs.' },
+    { id: 'stairs', name: 'Stair climber', muscle: 'Heart, legs', group: 'Cardio', picks: [], kind: 'cardio', place: 'gym', mins: 5, one: true,
+      load: { knee: 3, hip: 3, ankle: 2, back: 1, chest: 2, belly: 1 }, moves: ['kneebend', 'hipload', 'ankleload', 'stand'],
+      about: 'Climbing stairs on a machine.',
+      setup: ['Start at the slowest level', 'Hold the rails lightly', 'Put your whole foot on the step'],
+      steps: ['Climb with small, steady steps', 'Stand tall', 'Slow down for the last minute'],
+      mistake: 'Leaning on the rails. Pick a slower level.' },
+    // Stretching: secs is the hold. sides: 2 means left, then right.
+    { id: 'neck-stretch', name: 'Neck stretch', muscle: 'Neck', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 20, sides: 2, one: true,
+      load: { neck: 2, shoulder: 1 }, moves: [],
+      about: 'A soft stretch for the side of your neck.',
+      setup: ['Sit or stand tall', 'Let your shoulders hang', 'Look straight ahead'],
+      steps: ['Bring one ear toward your shoulder', 'Stop when you feel a light pull', 'Hold, breathe, and come back slowly'],
+      mistake: 'Pulling the head with your hand. The weight of the head is enough.' },
+    { id: 'shoulder-stretch', name: 'Shoulder stretch', muscle: 'Rear shoulders', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 20, sides: 2, one: true,
+      load: { shoulder: 2, elbow: 1 }, moves: [],
+      about: 'Stretches the back of your shoulder.',
+      setup: ['Stand or sit tall', 'Bring one arm across your chest', 'Hold it with your other arm'],
+      steps: ['Pull the arm softly toward you', 'Keep your shoulder low', 'Hold and breathe'],
+      mistake: 'Pressing on the elbow. Hold the arm just above it.' },
+    { id: 'chest-stretch', name: 'Chest opener', muscle: 'Chest', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 20, one: true,
+      load: { shoulder: 2, chest: 2, elbow: 1, neck: 1 }, moves: ['open'],
+      about: 'Opens the front of your chest.',
+      setup: ['Stand in a doorway', 'Put your forearms on the frame, elbows below your shoulders', 'Put one foot in front'],
+      steps: ['Lean forward a little', 'Stop when you feel a light pull in your chest', 'Hold and breathe'],
+      mistake: 'Leaning too far. The front of the shoulder should not hurt.' },
+    { id: 'triceps-stretch', name: 'Triceps stretch', muscle: 'Back of the arms', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 20, sides: 2, one: true,
+      load: { shoulder: 3, elbow: 2, neck: 1, chest: 1 }, moves: ['overhead'],
+      about: 'Stretches the back of your arm.',
+      setup: ['Sit or stand tall', 'Lift one arm and bend the elbow', 'Put your hand behind your neck'],
+      steps: ['Hold the elbow with your other hand', 'Guide it back softly', 'Hold and breathe'],
+      mistake: 'Pushing the head forward. Keep your neck long.' },
+    { id: 'hip-stretch', name: 'Kneeling hip stretch', muscle: 'Front of the hip', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 20, sides: 2, one: true,
+      load: { hip: 2, knee: 3, ankle: 1, back: 1, belly: 2 }, moves: ['floor', 'kneel', 'kneebend', 'hipload'],
+      about: 'Stretches the front of your hip. Good if you sit a lot.',
+      setup: ['Kneel on a soft mat', 'Put one foot in front, knee above the ankle', 'Hold a chair for balance'],
+      steps: ['Move your hips forward a little', 'Keep your back tall', 'Hold and breathe'],
+      mistake: 'Arching the lower back. Squeeze your glutes and move less.' },
+    { id: 'hamstring-stretch', name: 'Hamstring stretch', muscle: 'Back of thighs', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 30, sides: 2, one: true,
+      load: { hip: 2, knee: 1, back: 1 }, moves: ['floor'],
+      about: 'Stretches the back of your leg while your back rests.',
+      setup: ['Lie on your back next to a wall or door frame', 'Put one heel up on the wall', 'Keep the other leg on the floor'],
+      steps: ['Straighten the leg until you feel a light pull', 'Keep your hips on the floor', 'Hold and breathe'],
+      mistake: 'Locking the knee. Keep it a little bent.' },
+    { id: 'knee-hug', name: 'Knee hug', muscle: 'Glutes, lower back', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 20, sides: 2, one: true,
+      load: { hip: 2, knee: 2, back: 1, neck: 1, belly: 1, shoulder: 1, elbow: 1, wrist: 1 }, moves: ['floor'],
+      about: 'A soft stretch for your glutes and lower back.',
+      setup: ['Lie on your back', 'Bend both knees', 'Keep your head on the floor'],
+      steps: ['Bring one knee toward your chest', 'Hold behind the thigh with both hands', 'Breathe, then lower slowly'],
+      mistake: 'Pulling hard. Let the leg come only as far as it wants.' },
+    { id: 'back-twist', name: 'Lying back twist', muscle: 'Back, waist', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 20, sides: 2, one: true,
+      load: { back: 2, hip: 3, knee: 1, shoulder: 1, neck: 1, belly: 2, chest: 1 }, moves: ['floor', 'backload', 'open'],
+      about: 'A slow turn for your back, lying down.',
+      setup: ['Lie on your back', 'Bend your knees, feet flat', 'Open your arms to the side'],
+      steps: ['Let both knees go slowly to one side', 'Keep your shoulders on the floor', 'Hold, breathe, and come back slowly'],
+      mistake: 'Pushing the knees down. Put a pillow under them.' },
+    { id: 'cat-cow', name: 'Cat and cow', muscle: 'Back', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 30, one: true,
+      load: { back: 2, neck: 2, wrist: 2, elbow: 1, shoulder: 1, knee: 2, hip: 1, belly: 1, chest: 1 }, moves: ['floor', 'kneel'],
+      about: 'Moves your back slowly up and down.',
+      setup: ['Go on your hands and knees', 'Hands under shoulders, knees under hips', 'Look at the floor'],
+      steps: ['Breathe out and round your back', 'Breathe in and let your belly go down a little', 'Move slowly from one to the other'],
+      mistake: 'Going too far. Make small, slow movements.' },
+    { id: 'child-pose', name: 'Child’s pose', muscle: 'Back, shoulders', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 30, one: true,
+      load: { knee: 3, hip: 2, ankle: 2, back: 1, shoulder: 2, neck: 1, belly: 1 }, moves: ['floor', 'kneel', 'overhead', 'kneebend'],
+      about: 'A resting stretch for your back and shoulders.',
+      setup: ['Kneel on a soft mat', 'Bring your big toes together', 'Open your knees a little'],
+      steps: ['Sit back toward your heels', 'Slide your hands forward on the floor', 'Rest your head and breathe'],
+      mistake: 'Forcing the hips down. Put a pillow between your heels and hips.' },
+    { id: 'calf-stretch', name: 'Calf stretch', muscle: 'Calves', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 30, sides: 2, one: true,
+      load: { ankle: 2, knee: 1, hip: 1, back: 1 }, moves: ['stand', 'ankleload'],
+      about: 'Stretches the back of your lower leg.',
+      setup: ['Stand facing a wall', 'Put your hands on it', 'Step one foot back'],
+      steps: ['Keep the back leg straight, heel on the floor', 'Bend the front knee until you feel a light pull', 'Hold and breathe'],
+      mistake: 'Turning the back foot out. Point it at the wall.' },
+    { id: 'quad-stretch', name: 'Quad stretch', muscle: 'Front of thighs', group: 'Stretching', picks: [], kind: 'stretch', place: 'both', secs: 20, sides: 2, one: true,
+      load: { knee: 3, hip: 2, ankle: 2, back: 1, shoulder: 1 }, moves: ['stand', 'ankleload'],
+      about: 'Stretches the front of your thigh.',
+      setup: ['Stand next to a wall and hold it', 'Bend one knee behind you', 'Hold that foot, or your trouser leg'],
+      steps: ['Keep your knees close together', 'Stand tall and squeeze your glutes', 'Hold and breathe'],
+      mistake: 'Pulling the heel hard. Stop at a light pull.' }
   ];
   var BY = {};
-  EX.forEach(function (e) { BY[e.id] = e; });
+  EX.forEach(function (e) { BY[e.id] = e; e.place = e.place || (e.kind === 'machine' || e.id === 'bike' || e.id === 'elliptical' ? 'gym' : 'both'); });
+
+  // ---- Where they train: { at: 'gym' | 'home', gear: ['band', 'dumbbell'] } -----------------
+  /** Can they do it there? At the gym there is everything. This says nothing about safety: that is blocked(). */
+  function fits(id, place) {
+    var e = BY[id];
+    if (!e || !place || place.at !== 'home') return !!e;
+    return e.place === 'both' && (e.kind !== 'band' && e.kind !== 'dumbbell' || (place.gear || []).indexOf(e.kind) >= 0);
+  }
+  /** Stretches and minutes are not part of the strength lists. */
+  function strength(e) { return e.kind !== 'cardio' && e.kind !== 'stretch'; }
 
   // ---- Workout shapes: each slot takes the first exercise that is safe ----------------------
   var SLOT = {
@@ -195,7 +402,11 @@ globalThis.EasyPlan = (function () {
     biceps: ['biceps-curl'], triceps: ['triceps-pushdown'],
     quadA: ['leg-press', 'leg-curl', 'glute-bridge', 'clamshell'], quadB: ['leg-extension', 'glute-bridge', 'clamshell'], ham: ['leg-curl', 'glute-bridge', 'clamshell'],
     glute: ['hip-abduction', 'glute-bridge', 'clamshell'], glute2: ['glute-bridge', 'clamshell'],
-    calf: ['seated-calf', 'calf-raise'], core: ['pallof-press', 'dead-bug', 'bird-dog'], core2: ['dead-bug', 'bird-dog', 'pallof-press']
+    calf: ['seated-calf', 'calf-raise'], core: ['pallof-press', 'dead-bug', 'bird-dog'], core2: ['dead-bug', 'bird-dog', 'pallof-press'],
+    hLegA: ['db-goblet-squat', 'chair-squat', 'glute-bridge', 'clamshell'], hPushA: ['db-floor-press', 'incline-push-up', 'wall-push-up'], hPullA: ['db-row', 'band-row', 'bird-dog'],
+    hSide: ['side-leg-lift', 'standing-leg-lift', 'clamshell'], hShoulder: ['db-side-raise', 'band-pull-apart', 'band-rotation'], hCoreA: ['dead-bug', 'bird-dog', 'plank'],
+    hLegB: ['step-up', 'glute-bridge', 'clamshell'], hPushB: ['knee-push-up', 'incline-push-up', 'wall-push-up'], hPullB: ['band-row', 'db-row', 'bird-dog'],
+    hGlute: ['glute-bridge', 'side-leg-lift', 'clamshell'], hArms: ['db-curl', 'band-pull-apart'], hCalf: ['calf-raise'], hCoreB: ['plank', 'dead-bug', 'bird-dog']
   };
   var ROUTINES = {
     'Upper body A': ['push', 'pullA', 'shoulderA', 'pullB', 'biceps', 'core'],
@@ -203,8 +414,20 @@ globalThis.EasyPlan = (function () {
     'Upper body B': ['pullB', 'push2', 'shoulderB', 'pullA', 'triceps', 'core2'],
     'Lower body B': ['quadB', 'glute2', 'ham', 'glute', 'calf', 'core2'],
     'Full body A': ['quadA', 'push', 'pullA', 'glute', 'shoulderA', 'core'],
-    'Full body B': ['ham', 'pullB', 'push2', 'quadB', 'shoulderB', 'core2']
+    'Full body B': ['ham', 'pullB', 'push2', 'quadB', 'shoulderB', 'core2'],
+    'Home A': ['hLegA', 'hPushA', 'hPullA', 'hSide', 'hShoulder', 'hCoreA'],
+    'Home B': ['hLegB', 'hPushB', 'hPullB', 'hGlute', 'hArms', 'hCalf', 'hCoreB']
   };
+  var STRETCH = {
+    'Full body stretch': ['neck-stretch', 'shoulder-stretch', 'chest-stretch', 'triceps-stretch', 'cat-cow', 'child-pose', 'back-twist', 'knee-hug', 'hamstring-stretch', 'hip-stretch', 'quad-stretch', 'calf-stretch'],
+    'Upper body stretch': ['neck-stretch', 'shoulder-stretch', 'chest-stretch', 'triceps-stretch', 'cat-cow', 'child-pose', 'back-twist'],
+    'Lower body stretch': ['hip-stretch', 'quad-stretch', 'calf-stretch', 'hamstring-stretch', 'knee-hug', 'back-twist']
+  };
+  var STRETCH_TWICE = { 'Upper body stretch': ['chest-stretch', 'cat-cow'] }; // short ones, to get to about 6 minutes
+  /** Every name EasyFit gives to a workout. */
+  var NAMES = Object.keys(ROUTINES).concat(Object.keys(STRETCH), ['My stretches', 'Cardio']);
+  /** The name of a suggested workout at this place: gym workouts become Home A or Home B. */
+  function nameAt(name, place) { return place && place.at === 'home' && !/^Home/.test(name) ? (/B$/.test(name) ? 'Home B' : 'Home A') : name; }
   function routineNames(days) { return days >= 4 ? ['Upper body A', 'Lower body A', 'Upper body B', 'Lower body B'] : ['Full body A', 'Full body B']; }
 
   // ---- Safety check -------------------------------------------------------------------------
@@ -291,17 +514,21 @@ globalThis.EasyPlan = (function () {
     if (c.status === 'stop') return 'No workout for now';
     for (var a in c.caps) if ((e.load[a] || 0) > c.caps[a]) return 'Too much for your ' + lower(AREAS[a]);
     for (var i = 0; i < e.moves.length; i++) if (c.moves[e.moves[i]]) return 'Your report says to avoid: ' + lower(MOVES[e.moves[i]]);
-    if (e.kg && c.maxKg < 2.5) return 'Your weight limit is too low for this machine';
+    if (e.kg && capKg(e, c) < stepKg(e)) return 'Your weight limit is too low for this ' + (e.kind === 'dumbbell' ? 'exercise' : 'machine');
     var d = hurt && hurt[id] ? daysSince(hurt[id], now) : null;
     if (d != null && d < 14) return 'It hurt last time. Try again in ' + (14 - Math.max(d, 0)) + ' days';
     return '';
   }
   function gentle(id, c) { return Object.keys(BY[id].load).some(function (a) { return c.caps[a] != null; }); }
-  function safe(c, hurt, now) { return c.status === 'todo' || c.status === 'stop' ? [] : EX.filter(function (e) { return !blocked(e.id, c, hurt, now); }).map(function (e) { return e.id; }); }
+  function safe(c, hurt, now, place) { return c.status === 'todo' || c.status === 'stop' ? [] : EX.filter(function (e) { return fits(e.id, place) && !blocked(e.id, c, hurt, now); }).map(function (e) { return e.id; }); }
 
   // ---- The workout --------------------------------------------------------------------------
-  function roundKg(x) { return Math.floor(x / 2.5 + 1e-6) * 2.5; }
-  function firstKg(id, c) { var e = BY[id]; return !e.kg ? 0 : Math.max(2.5, Math.min(gentle(id, c) ? 5 : e.kg, roundKg(c.maxKg))); }
+  // Machines go up by 2.5 kg, dumbbells by 1 kg: also the lightest weight there is.
+  function stepKg(e) { return e.kind === 'dumbbell' ? 1 : 2.5; }
+  /** The heaviest weight for one hand or one machine. Two dumbbells: half of the limit each. */
+  function capKg(e, c) { return e.two ? c.maxKg / 2 : c.maxKg; }
+  function roundKg(x, e) { var s = e ? stepKg(e) : 2.5; return Math.floor(x / s + 1e-6) * s; }
+  function firstKg(id, c) { var e = BY[id], soft = e.kind === 'dumbbell' ? Math.floor(e.kg / 2) : 5; return !e.kg ? 0 : Math.max(stepKg(e), Math.min(gentle(id, c) ? soft : e.kg, roundKg(capKg(e, c), e))); }
   function rhythm(h, c, st) {
     var g = { build: ['8-12', 90], lose: ['10-15', 60], strong: ['6-8', 150], fit: ['12-15', 60] }[h.goal] || ['8-12', 90];
     var reps = g[0], rest = g[1], sets = h.exp === 'new' ? 2 : 3;
@@ -314,19 +541,23 @@ globalThis.EasyPlan = (function () {
   function item(id, h, c, st, more) {
     var e = BY[id], r = rhythm(h, c, st), soft = gentle(id, c);
     if (e.mins) return { id: id, sets: 1, mins: more || e.mins, kg: 0, reps: 'Easy pace', rest: 0 };
-    var kg = e.kg ? Math.max(2.5, Math.min(((st && st.lift) || {})[id] || firstKg(id, c), roundKg(c.maxKg))) : 0;
+    if (e.kind === 'stretch') return { id: id, sets: more || 1, secs: e.secs, sides: e.sides || 1, kg: 0, reps: e.secs + ' s', rest: 0, gentle: soft };
+    var kg = e.kg ? Math.max(stepKg(e), Math.min(((st && st.lift) || {})[id] || firstKg(id, c), roundKg(capKg(e, c), e))) : 0;
     var sets = r.sets;
     if (!soft && !c.limited && !(st && st.easier) && (h.picks || []).some(function (p) { return e.picks.indexOf(p) >= 0; })) sets = Math.min(4, sets + 1);
-    return { id: id, sets: sets, kg: kg, reps: e.kg ? r.reps : '10-12', rest: r.rest, gentle: soft };
+    var out = { id: id, sets: sets, kg: kg, reps: e.secs ? e.secs + ' s' : e.kg ? r.reps : '10-12', rest: r.rest, gentle: soft };
+    if (e.secs) out.secs = e.secs;
+    return out;
   }
   /** Build a workout. Returns { name, items, mins, left }; items is empty when there is nothing safe. */
-  function build(name, h, c, st, now) {
+  function build(name, h, c, st, now, place) {
     st = st || {};
+    name = nameAt(name, place);
     var out = { name: name, items: [], mins: 0, left: 0 };
     if (c.status === 'stop' || c.status === 'todo') return out;
-    var ok = function (id) { return !blocked(id, c, st.hurt, now); }, used = {};
+    var ok = function (id) { return fits(id, place) && !blocked(id, c, st.hurt, now); }, used = {}, home = /^Home/.test(name);
     var bmi = h.weight / Math.pow(h.height / 100, 2);
-    var cardio = (bmi >= 30 ? ['bike', 'walk', 'elliptical'] : ['walk', 'bike', 'elliptical']).filter(ok)[0];
+    var cardio = (home ? ['march', 'walk'] : bmi >= 30 ? ['bike', 'walk', 'elliptical'] : ['walk', 'bike', 'elliptical']).filter(ok)[0];
     var main = [];
     (ROUTINES[name] || ROUTINES['Full body A']).forEach(function (slot) {
       var id = SLOT[slot].filter(function (x) { return ok(x) && !used[x]; })[0];
@@ -334,7 +565,7 @@ globalThis.EasyPlan = (function () {
       used[id] = true; main.push(item(id, h, c, st));
     });
     // Limits can leave a short list: fill it from the rest of the safe exercises.
-    if (main.length < 5) EX.forEach(function (e) { if (main.length < 5 && !e.mins && !used[e.id] && ok(e.id) && (c.limited || out.left)) { used[e.id] = true; main.push(item(e.id, h, c, st)); } });
+    if (main.length < 5) EX.forEach(function (e) { if (main.length < 5 && strength(e) && !used[e.id] && ok(e.id) && (home ? e.place === 'both' : c.limited || out.left)) { used[e.id] = true; main.push(item(e.id, h, c, st)); } });
     if (main.length < 3) { out.few = true; return out; }
     // The muscles they picked go first.
     var pri = function (i) { return (h.picks || []).some(function (p) { return BY[i.id].picks.indexOf(p) >= 0; }) ? 0 : 1; };
@@ -345,11 +576,26 @@ globalThis.EasyPlan = (function () {
     out.mins = minutes(main);
     return out;
   }
-  function minutes(items) { return Math.round(items.reduce(function (t, i) { return t + (i.mins ? i.mins * 60 : i.sets * (45 + i.rest) + 60); }, 0) / 60); }
+  function minutes(items) { return Math.round(items.reduce(function (t, i) { return t + (i.mins ? i.mins * 60 : BY[i.id].kind === 'stretch' ? i.sets * i.sides * (i.secs + 5) : i.sets * ((i.secs || 45) + i.rest) + 60); }, 0) / 60); }
+  /** How long a cardio session can be. New people, people over 65 and people with limits: 20 minutes at most. */
+  function cardioMins(h, c) { return h.exp === 'new' || h.age >= 65 || c.limited ? [10, 15, 20] : [10, 15, 20, 30]; }
+  /** One activity for some minutes. Empty when it is not safe, or not possible there. */
+  function cardio(id, mins, h, c, st, now, place) {
+    var ok = c.status !== 'stop' && c.status !== 'todo' && BY[id] && BY[id].kind === 'cardio' && fits(id, place) && !blocked(id, c, st && st.hurt, now), top = cardioMins(h, c).slice(-1)[0];
+    mins = Math.max(1, Math.min(mins || 10, top));
+    return { name: 'Cardio', kind: 'cardio', items: ok ? [item(id, h, c, st, mins)] : [], mins: ok ? mins : 0 };
+  }
+  /** A stretching session: a name from STRETCH, or a list of their own. Only what is safe today. */
+  function stretch(name, h, c, st, now) {
+    var ids = Array.isArray(name) ? name : STRETCH[name] || STRETCH['Full body stretch'], twice = STRETCH_TWICE[name] || [];
+    if (c.status === 'stop' || c.status === 'todo') ids = [];
+    var items = ids.filter(function (id) { return BY[id] && BY[id].kind === 'stretch' && !blocked(id, c, st && st.hurt, now); }).map(function (id) { return item(id, h, c, st, twice.indexOf(id) >= 0 ? 2 : 1); });
+    return { name: Array.isArray(name) ? 'My stretches' : STRETCH[name] ? name : 'Full body stretch', kind: 'stretch', items: items, mins: minutes(items), left: ids.length - items.length };
+  }
   /** Other safe exercises for the same muscles, gentlest first. */
-  function swaps(id, c, st, skip, now) {
+  function swaps(id, c, st, skip, now, place) {
     var e = BY[id], sum = function (x) { return Object.keys(x.load).reduce(function (t, a) { return t + x.load[a]; }, 0); };
-    return EX.filter(function (x) { return x.id !== id && x.group === e.group && (skip || []).indexOf(x.id) < 0 && !blocked(x.id, c, st && st.hurt, now); })
+    return EX.filter(function (x) { return x.id !== id && x.group === e.group && (skip || []).indexOf(x.id) < 0 && fits(x.id, place) && !blocked(x.id, c, st && st.hurt, now); })
       .sort(function (a, b) { return sum(a) - sum(b); }).map(function (x) { return x.id; });
   }
   /** Training days that suit them: [Mon..Sun]. */
@@ -369,11 +615,13 @@ globalThis.EasyPlan = (function () {
   function adapt(entry, h, c, st) {
     var lift = {}, bad = tooMuch(entry, c), k;
     for (k in (st.lift || {})) lift[k] = st.lift[k];
+    // Cardio and stretching never change the weights. They can make the next workout easier, not harder.
+    if (entry.kind) return { lift: lift, easier: bad || !!st.easier };
     (entry.items || []).forEach(function (i) {
-      if (!BY[i.id] || !BY[i.id].kg || !i.kg) return;
-      if (bad) lift[i.id] = Math.max(2.5, i.kg - 2.5);
-      else if (entry.feel === 'hard' && c.limited) lift[i.id] = Math.max(2.5, i.kg - 2.5);
-      else if (entry.feel === 'easy' && i.done >= i.sets) lift[i.id] = Math.max(i.kg, Math.min(i.kg + 2.5, roundKg(c.maxKg)));
+      var e = BY[i.id], s = e && stepKg(e);
+      if (!e || !e.kg || !i.kg) return;
+      if (bad || entry.feel === 'hard' && c.limited) lift[i.id] = Math.max(s, i.kg - s);
+      else if (entry.feel === 'easy' && i.done >= i.sets) lift[i.id] = Math.max(i.kg, Math.min(i.kg + s, roundKg(capKg(e, c), e)));
       else lift[i.id] = i.kg;
     });
     return { lift: lift, easier: bad };
@@ -431,10 +679,11 @@ globalThis.EasyPlan = (function () {
           badges: map(t.badges, badges([]).map(function (b) { return b.id; }), must(date)), notes: map(t.notes, ids, text(60)),
           log: list(t.log, function (l) {
             var e = {
-              date: must(date)(l.date), name: must(one(Object.keys(ROUTINES)))(l.name), feel: one(['easy', 'good', 'hard'])(l.feel), pain: num(0, 10, 0)(l.pain), base: num(0, 10)(l.base),
+              date: must(date)(l.date), name: must(one(NAMES))(l.name), feel: one(['easy', 'good', 'hard'])(l.feel), pain: num(0, 10, 0)(l.pain), base: num(0, 10)(l.base),
               ask: l.ask === true, bad: l.bad === true, items: list(l.items, function (i) { return { id: must(one(ids))(i.id), kg: kg(i.kg), sets: num(0, 20, 0)(i.sets), mins: num(0, 300, 0)(i.mins), done: num(0, 20, 0)(i.done) }; })
             };
             if (l.next) { e.next = one(['same', 'more', 'worse'])(l.next); e.nextOn = date(l.nextOn); }
+            if (l.kind) e.kind = one(['cardio', 'stretch'])(l.kind);
             if (l.secs) e.secs = num(0, 14400)(l.secs);
             return e;
           })
@@ -457,6 +706,7 @@ globalThis.EasyPlan = (function () {
     if (mine.health && guest.health) out.health = joinHealth(mine.health, guest.health);
     if (mine.training && guest.training) out.training = joinTraining(mine.training, guest.training);
     if (mine.saved && guest.saved) out.saved = Object.assign({}, guest.saved, mine.saved);
+    if (mine.mine && guest.mine) out.mine = Object.assign({}, guest.mine, mine.mine);
     return out;
   }
   function byDate(k) { return function (a, b) { return a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0; }; }
@@ -517,7 +767,7 @@ globalThis.EasyPlan = (function () {
 
   return {
     AREAS: AREAS, MOVES: MOVES, STOPS: STOPS, EX: EX, BY: BY, routineNames: routineNames, missing: missing, check: check, blocked: blocked,
-    gentle: gentle, safe: safe, item: item, build: build, minutes: minutes, swaps: swaps, bestDays: bestDays, rhythm: rhythm,
+    gentle: gentle, safe: safe, fits: fits, strength: strength, nameAt: nameAt, STRETCH: STRETCH, NAMES: NAMES, cardio: cardio, cardioMins: cardioMins, stretch: stretch, stepKg: stepKg, capKg: capKg, item: item, build: build, minutes: minutes, swaps: swaps, bestDays: bestDays, rhythm: rhythm,
     tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, join: join, healthTalk: healthTalk
   };
 })();

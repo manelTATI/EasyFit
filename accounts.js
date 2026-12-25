@@ -6,7 +6,7 @@
 var EasyAccounts = (function () {
   'use strict';
   /** What is saved on the phone for each person: easyfit-<kind>:<email>, or :phone without an account. */
-  var KINDS = ['health', 'training', 'extra', 'workout', 'saved', 'schedule'];
+  var KINDS = ['health', 'training', 'extra', 'workout', 'saved', 'schedule', 'mine'];
   var MIN_PASSWORD = 6;
   // Supabase's codes for a login that is over. Anything else (no internet, a wrong key, a pause) must not log anyone out.
   var OVER = ['refresh_token_not_found', 'refresh_token_already_used', 'session_expired', 'session_not_found', 'user_not_found', 'user_banned', 'invalid_grant', 'bad_jwt', 'validation_failed'];

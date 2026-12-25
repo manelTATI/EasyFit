@@ -12,7 +12,7 @@ const got = (l) => P.badges(l).filter((b) => b.got).map((b) => b.id);
 test('every offline file exists, and every exercise picture is kept offline', () => {
   const list = files();
   for (const f of list) assert.ok(existsSync(new URL('../' + (f === './' ? 'index.html' : f), import.meta.url)), f);
-  for (const e of P.EX) for (const end of e.mins ? ['start'] : ['start', 'finish']) assert.ok(list.includes(`img/ex/${e.id}-${end}.webp`), e.id);
+  for (const e of P.EX) for (const end of e.one ? ['start'] : ['start', 'finish']) assert.ok(list.includes(`img/ex/${e.id}-${end}.webp`), e.id);
 });
 test('sw.js has the version of the current files (if not: npm run stamp)', () => assert.equal(stamped(), fingerprint()));
 
