@@ -529,6 +529,32 @@ globalThis.EasyPlan = (function () {
   function capKg(e, c) { return e.two ? c.maxKg / 2 : c.maxKg; }
   function roundKg(x, e) { var s = e ? stepKg(e) : 2.5; return Math.floor(x / s + 1e-6) * s; }
   function firstKg(id, c) { var e = BY[id], soft = e.kind === 'dumbbell' ? Math.floor(e.kg / 2) : 5; return !e.kg ? 0 : Math.max(stepKg(e), Math.min(gentle(id, c) ? soft : e.kg, roundKg(capKg(e, c), e))); }
+  // ---- Sets: { kg, reps, w: warm-up, d: done }. In the log a finished set is { kg, reps, w }. ----
+  var SETS_MAX = 10;
+  /** The table for one exercise. Reps start at the low end of the plan ("8-12" is 8), holds in seconds. */
+  function rows(i) { var out = []; for (var k = 0; k < i.sets; k++) out.push({ kg: i.kg || 0, reps: i.mins ? 0 : i.secs || parseInt(i.reps, 10) || 0, w: false, d: false }); return out; }
+  /** A workout in progress from an older version had only ticks. Its finished sets have no reps: nothing is made up. */
+  function oldRows(i) { return (i.sd || []).map(function (d) { return { kg: i.kg || 0, reps: d || i.mins ? 0 : i.secs || parseInt(i.reps, 10) || 0, w: false, d: d }; }); }
+  function working(l) { return (l || []).filter(function (r) { return !r.w; }); }
+  /** One exercise for the log. kg, sets and done count the real sets, not the warm-ups. */
+  function logItem(i) {
+    var done = i.rows.filter(function (r) { return r.d; }), w = working(done), out = { id: i.id, kg: w.reduce(function (m, r) { return Math.max(m, r.kg); }, 0), sets: working(i.rows).length, mins: i.mins, done: w.length };
+    if (!i.mins) out.list = done.map(function (r) { return { kg: r.kg, reps: r.reps, w: !!r.w }; });
+    return out;
+  }
+  /** kg × reps of all finished sets without the warm-ups, twice for two dumbbells. Old workouts have no reps: 0. */
+  function volume(id, list) { var e = BY[id]; return !e || !e.kg ? 0 : working(list).reduce(function (n, r) { return n + r.kg * r.reps; }, 0) * (e.two ? 2 : 1); }
+  /** The same set of the last workout with this exercise: { kg, reps } (reps 0 when that workout did not save them), or null. */
+  function lastSet(id, n, warm, log) {
+    for (var i = (log || []).length - 1; i >= 0; i--) for (var j = 0; j < log[i].items.length; j++) {
+      var x = log[i].items[j]; if (x.id !== id) continue;
+      if (x.list) return x.list.filter(function (r) { return !!r.w === !!warm; })[n] || null;
+      return !warm && n < x.done ? { kg: x.kg || 0, reps: 0 } : null;
+    }
+    return null;
+  }
+  /** How many real sets fit this person. With limits: not more than their plan. */
+  function maxSets(h, c, st) { return c.limited || c.older ? rhythm(h, c, st).sets : SETS_MAX; }
   /** The last weight that went well: not after a workout that was too much, too hard, or still without an answer about the next day. */
   function lastGood(id, log) {
     for (var i = (log || []).length - 1; i >= 0; i--) {
@@ -677,9 +703,11 @@ globalThis.EasyPlan = (function () {
     (entry.items || []).forEach(function (i) {
       var e = BY[i.id], s = e && stepKg(e);
       if (!e || !e.kg || !i.kg) return;
-      if (bad || entry.feel === 'hard' && c.limited) lift[i.id] = Math.max(s, i.kg - s);
-      else if (entry.feel === 'easy' && i.done >= i.sets && !(st.fix && st.fix[i.id])) lift[i.id] = Math.max(i.kg, Math.min(i.kg + s, roundKg(capKg(e, c), e)));
-      else lift[i.id] = i.kg;
+      // Different weights in one workout: go on from the lightest real set.
+      var own = working(i.list).map(function (r) { return r.kg; }).filter(Boolean), at = own.length ? Math.min.apply(null, own) : i.kg;
+      if (bad || entry.feel === 'hard' && c.limited) lift[i.id] = Math.max(Math.min(s, at), at - s);
+      else if (entry.feel === 'easy' && i.done >= i.sets && !(st.fix && st.fix[i.id])) lift[i.id] = Math.max(at, Math.min(at + s, roundKg(capKg(e, c), e)));
+      else lift[i.id] = at;
     });
     return { lift: lift, easier: bad };
   }
@@ -947,7 +975,11 @@ globalThis.EasyPlan = (function () {
           log: list(t.log, function (l) {
             var e = {
               date: must(date)(l.date), name: l.own === true ? must(text(40))(l.name) : must(one(NAMES))(l.name), feel: one(['easy', 'good', 'hard'])(l.feel), pain: num(0, 10, 0)(l.pain), base: num(0, 10)(l.base),
-              ask: l.ask === true, bad: l.bad === true, items: list(l.items, function (i) { return { id: must(one(ids))(i.id), kg: kg(i.kg), sets: num(0, 20, 0)(i.sets), mins: num(0, 300, 0)(i.mins), done: num(0, 20, 0)(i.done) }; })
+              ask: l.ask === true, bad: l.bad === true, items: list(l.items, function (i) { 
+                var x = { id: must(one(ids))(i.id), kg: kg(i.kg), sets: num(0, 20, 0)(i.sets), mins: num(0, 300, 0)(i.mins), done: num(0, 20, 0)(i.done) };
+                if (i.list != null) x.list = list(i.list, function (r) { return { kg: num(0, 300, 0)(r.kg), reps: num(0, 1000, 0)(r.reps), w: r.w === true }; }, 20);
+                return x;
+              })
             };
             if (l.next) { e.next = one(['same', 'more', 'worse'])(l.next); e.nextOn = date(l.nextOn); }
             if (l.own === true) e.own = true;
@@ -1100,6 +1132,7 @@ globalThis.EasyPlan = (function () {
     schedule: schedule, dayPlan: dayPlan, doneOn: doneOn, setDay: setDay, moveTo: moveTo, copyDay: copyDay, listOn: listOn, clearWeek: clearWeek, setDays: setDays, dropOwn: dropOwn, pause: pause, unpause: unpause, pausedOn: pausedOn,
     clashes: clashes, newClash: newClash, nextFree: nextFree, weekTips: weekTips, missed: missed, moments: moments, calendar: calendar,
     tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, join: join, healthTalk: healthTalk,
+    SETS_MAX: SETS_MAX, rows: rows, oldRows: oldRows, working: working, logItem: logItem, volume: volume, lastSet: lastSet, maxSets: maxSets,
     limit: limit, limitText: limitText, lastGood: lastGood, setKg: setKg, weightTalk: weightTalk, newKg: newKg, noKg: noKg, readReply: readReply
   };
 })();
