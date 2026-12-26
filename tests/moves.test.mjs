@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 import '../plan.js';
 import '../body3d.js';
 import '../moves.js';
@@ -108,4 +109,12 @@ test('cardio is slower in the first and the last minute, and rest ends in the st
 test('the person, the code and the movements are 1.5 MB at most', () => {
   const all = ['body3d.js', 'moves.js', 'coach3d.js', 'vendor/three-easyfit.js', 'vendor/person.bin'].reduce((n, f) => n + readFileSync(new URL('../' + f, import.meta.url)).length, 0);
   assert.ok(all < 1.5e6, String(all));
+});
+
+test('the check for 3D opens one 3D context and closes it', () => {
+  let open = 0, made = 0;
+  const w = { document: { createElement: () => ({ getContext: () => (made++, open++, { getExtension: () => ({ loseContext: () => open-- }) }) }) } };
+  w.window = w; vm.runInNewContext(readFileSync(new URL('../coach3d.js', import.meta.url), 'utf8'), w);
+  for (let i = 0; i < 50; i++) assert.equal(w.EasyCoach3D.can(), true);
+  assert.deepEqual([made, open], [1, 0]);
 });

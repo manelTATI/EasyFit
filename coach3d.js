@@ -18,7 +18,12 @@ globalThis.EasyCoach3D = (function () {
     loading.catch(function () { loading = null; });
     return loading;
   }
-  function can() { try { var c = document.createElement('canvas'); return !!(c.getContext('webgl2')); } catch (e) { return false; } }
+  /** Is there 3D on this phone? Looked up once, and closed again: a browser allows only about 16 open 3D pictures. */
+  var able = null;
+  function can() {
+    if (able == null) try { var g = document.createElement('canvas').getContext('webgl2'), x = g && g.getExtension('WEBGL_lose_context'); able = !!g; if (x) x.loseContext(); } catch (e) { able = false; }
+    return able;
+  }
 
   // ---- The person ----
   function person() {
@@ -127,7 +132,7 @@ globalThis.EasyCoach3D = (function () {
     r.toneMapping = T.NoToneMapping; r.sortObjects = false; r.setClearColor(0, 0); c.setAttribute('aria-hidden', 'true'); c.dataset.live = '1'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab'; box.appendChild(c);
     V.scene = new T.Scene(); V.stage = new T.Group(); V.scene.add(V.stage); V.cam = new T.PerspectiveCamera(FOV, 1, 0.1, 30);
     V.scene.add(new T.HemisphereLight('#ffffff', '#b4c6e4', 2.1)); V.sun = new T.DirectionalLight('#ffffff', 1.9); V.scene.add(V.sun, V.sun.target);
-    c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (V && V.lost) V.lost(); });
+    c.addEventListener('webglcontextlost', function (e) { e.preventDefault(); if (V === me && V.lost) V.lost(); }); // not the late message of a picture we closed
     drag(c); V.sizes = new ResizeObserver(size); V.sizes.observe(box); size();
     // Small steps with a break between them, so the page still answers a tap on a slow phone.
     var me = V, on = function (f) { return function () { if (V === me) return f(); }; }, rest = function () { return new Promise(function (ok) { setTimeout(ok, 16); }); };

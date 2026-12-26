@@ -435,6 +435,7 @@ h1,h2,p{margin:0}
   function noMotion() { return matchMedia('(prefers-reduced-motion: reduce)').matches; }
   /** The place for the 3D person, with the picture until it is there, or instead of it. */
   function c3Box(id, style, low) {
+    if (C3.no && C3.no !== id && C3.tries < 3) C3.no = ''; // it stopped on another exercise: try again here
     var e = P.BY[id], fin = S.pose === 'finish' && !e.one, no = noMotion() || C3.no, name = e.name.toLowerCase();
     var b = function (act, t, on) { return '<button type="button" data-act="' + act + '" aria-pressed="' + on + '" class="tap" style="height:44px;padding:0 16px;border:0;border-radius:999px;font-size:15px;font-weight:700;color:#0F1220;background:' + (on ? '#FFFFFF' : 'transparent') + '">' + t + '</button>'; };
     return '<div class="c3' + (no ? '' : ' wait') + '" data-key="c3" style="' + (style || '') + '"><img id="demo" src="' + pic(id, fin) + '" alt="' + (no ? e.name + (e.one ? '' : fin ? ', finish position' : ', start position') : '3D person doing ' + (/s$/.test(name) ? '' : /^[aeiou]/.test(name) ? 'an ' : 'a ') + name) + '" class="exi">' +
@@ -461,14 +462,14 @@ h1,h2,p{margin:0}
     var a = wordNow(), p = WK && WK.tm && WK.tm.p; if (!a) return '';
     return '<b' + (a.word.length > 14 || a.over ? ' class="long"' : '') + '>' + (p ? 'Paused' : a.word) + '</b>' + (a.rep && !a.over ? 'Rep ' + a.rep + (a.of ? ' of ' + a.of : '') + (a.side ? ', ' + a.side : '') : '');
   }
-  var C3 = { at: Date.now(), id: '', no: false };
+  var C3 = { at: Date.now(), id: '', ex: '', no: '', tries: 0 }; // no: the exercise where the 3D stopped
   /** Load the files of the 3D person once, and put the person on the page that is open. */
   function coach3() {
     var box = scr() && scr().querySelector('.c3'), id = current === 'tutorial' ? S.ex : WK && WK.items[WK.i] && WK.items[WK.i].id;
     clearTimeout(C3.off);
     if (box && current === 'workout' && !AC) setTimeout(function () { try { makeSound(); } catch (e) {} }, 2500); // so the first tap on Start is quick
     if (!box) { if (window.EasyCoach3D) C3.off = setTimeout(function () { EasyCoach3D.unmount(); }, 350); return; }
-    if (C3.id !== current + id) { C3.id = current + id; C3.at = Date.now(); }
+    C3.ex = id; if (C3.id !== current + id) { C3.id = current + id; C3.at = Date.now(); }
     if (!C3.load) {
       var file = function (f) { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = function () { s.remove(); bad(Error(f)); }; document.head.appendChild(s); }); };
       C3.load = file('body3d.js').then(function () { return file('moves.js'); }).then(function () { return noMotion() ? null : file('coach3d.js'); });
@@ -478,12 +479,12 @@ h1,h2,p{margin:0}
     C3.load.then(function () { if (!window.EasyCoach3D.can()) throw Error('no WebGL'); return EasyCoach3D.load(); }).then(function () {
       var b = scr() && scr().querySelector('.c3'), v; if (!b || noMotion()) return;
       v = EasyCoach3D.mount(b, c3Now); v.lost = function () { EasyCoach3D.unmount(); c3Fail(); };
-      v.seen = function () { b = scr() && scr().querySelector('.c3'); if (b) { b.classList.remove('wait'); b.classList.add('live'); } };
+      v.seen = function () { C3.tries = 0; b = scr() && scr().querySelector('.c3'); if (b) { b.classList.remove('wait'); b.classList.add('live'); } };
       if (v.ready) v.seen();
     }).catch(c3Fail);
   }
-  /** No 3D person: the big pictures with their buttons. The next page tries again. */
-  function c3Fail() { C3.no = true; C3.load = null; if (current === 'workout' || current === 'tutorial') render(false); }
+  /** No 3D person: the big pictures with their buttons. The next exercise tries again, three times. */
+  function c3Fail() { C3.no = C3.ex; C3.tries++; C3.load = null; if (current === 'workout' || current === 'tutorial') render(false); }
   function playText(w) {
     var t = w.tm, it = w.items[w.i], ms = t && T.ran(t, Date.now());
     if (t && t.p) return 'Paused. Take your time.';
@@ -1768,7 +1769,7 @@ h1,h2,p{margin:0}
     if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName || a.nodeType === 1 && a.getAttribute('data-key') !== b.getAttribute('data-key')) { a.replaceWith(b); return; }
     if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
     var i, x, box = /^(INPUT|TEXTAREA)$/.test(a.nodeName);
-    if (b.classList.contains('c3') && a.classList.contains('live')) { b.classList.remove('wait'); b.classList.add('live'); }
+    if (b.classList.contains('wait') && a.classList.contains('live')) { b.classList.remove('wait'); b.classList.add('live'); }
     for (i = a.attributes.length - 1; i >= 0; i--) { x = a.attributes[i].name; if (!b.hasAttribute(x)) a.removeAttribute(x); }
     for (i = 0; i < b.attributes.length; i++) { x = b.attributes[i]; if (a.getAttribute(x.name) !== x.value) a.setAttribute(x.name, x.value); }
     if (box) { if ((a !== document.activeElement || morph.force) && a.value !== b.value) a.value = b.value; return; }
