@@ -751,7 +751,7 @@ h1,h2,p{margin:0}
     }).join('') + '</div>';
     return '<div class="scr" style="background:' + LIGHT + '"><div id="chat" class="noscroll" style="position:absolute;left:0;top:0;bottom:170px;width:390px;overflow-y:auto;padding:60px 14px 16px;display:flex;flex-direction:column;gap:12px">' +
       '<h1 style="margin-left:6px;min-height:43px;font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Coach</h1>' +
-      bubble('Hi, I’m your coach. Tell me if a machine is busy, or ask me about weight, form or rest.\n\nPlease keep surgery, pain and other health details in your check-up. It stays on this phone. This chat goes to an AI.', false) + chips + msgs + '</div>' +
+      bubble('Hi, I’m your coach. Tell me if a machine is busy, or ask me about weight, form or rest.\n\nPlease keep surgery, pain and other health details in your check-up. It never goes to the AI. This chat does.', false) + chips + msgs + '</div>' +
       '<form id="ask" style="position:absolute;left:14px;bottom:100px;width:362px;height:60px;padding:0 6px 0 21px;border-radius:999px;display:flex;align-items:center;gap:8px;' + GL + '">' +
       '<label style="flex:1;min-width:0;display:flex"><span class="sr">Message your coach</span><input id="draft" type="text" autocomplete="off" maxlength="500" placeholder="Ask your coach" style="flex:1;min-width:0;height:44px;border:0;outline:none;background:transparent;font:inherit;font-size:17px;color:#0F1220"></label>' +
       '<button type="submit" aria-label="Send" class="tap" style="width:48px;height:48px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (S.typing ? '#E8A39D' : '#D92316') + '">' + icon('M12 19V5M6 11l6-6 6 6', '#FFFFFF', 22, 2.4) + '</button></form>' +
@@ -1014,9 +1014,9 @@ h1,h2,p{margin:0}
       '<p style="text-align:center;font-size:15px;line-height:21px;color:#3B4258">' + esc(SCH.cal && SCH.cal !== SCH.rev ? 'Your schedule changed. Add them to your calendar again, and delete the old ones there.' : MSG.cal || 'The best reminder: your calendar tells you in the morning and ' + leadText() + ' each workout, even when EasyFit is closed.') + '</p>' +
       '<section style="' + card + '">' + nameField() + '</section>' +
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Account</h2><p style="margin-top:4px;font-size:17px;line-height:23px;font-weight:600;overflow-wrap:anywhere">' + (AUTH.session ? esc(AUTH.session.email) : 'Not logged in') + '</p>' +
-      '<p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">' + (AUTH.session ? 'Your workouts are saved on this phone, only for this account.' : 'Your workouts are saved on this phone, without an account.') + '</p>' + (S.pwOk ? '<p role="status" style="margin-top:8px;font-size:15px;line-height:20px;font-weight:700;color:#2456E6">Your new password is saved.</p>' : '') +
+      '<p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">' + cloudText() + '</p>' + (S.pwOk ? '<p role="status" style="margin-top:8px;font-size:15px;line-height:20px;font-weight:700;color:#2456E6">Your new password is saved.</p>' : '') +
       '<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">' + (AUTH.session ? chip('toPassword', '', 'Change my password', false) + chip('logout', '', 'Log out', false) : chip('toLogin', '', 'Log in', false)) + '</div></section>' +
-      '<section style="' + card + '"><h2 style="font-size:17px;line-height:22px;font-weight:700">Your data</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">Your body, check-up and workouts are saved only on this phone. If you turn on closed-app reminders, the server keeps only the moments to remind you, not what you train. If you clear Safari or Chrome data, they are gone. Save a backup now and then, or to move to a new phone.</p><div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">' + chip('backup', '', 'Save a backup', false) + chip('pickBackup', '', 'Restore', false) + '</div>' +
+      '<section style="' + card + '"><h2 style="font-size:17px;line-height:22px;font-weight:700">Your data</h2><p style="margin-top:4px;font-size:15px;line-height:20px;color:#3B4258">' + (AUTH.session ? 'With a login, a copy of your body, check-up (also surgery and pain), workouts and schedule is kept in your account on EasyFit’s server. Other people who use EasyFit can’t see it. The app owner, who runs the server, could. “Delete my data” deletes that copy too.' : 'Without a login, everything stays on this phone. If you clear Safari or Chrome data, it is gone. Save a backup now and then.') + '</p><div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px">' + chip('backup', '', 'Save a backup', false) + chip('pickBackup', '', 'Restore', false) + '</div>' +
       (S.bak ? '<div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">' + note('This backup has ' + S.bak.training.log.length + ' workouts. It replaces what is on this phone now.') + redBtn('restore', 'Replace my data') + '</div>' : S.bakMsg ? '<div style="margin-top:12px">' + note(S.bakMsg) + '</div>' : '') +
       '<button type="button" data-act="wipe" class="tap" style="margin-top:12px;height:44px;padding:0 18px;border:0;border-radius:999px;background:' + (S.wipe ? '#D92316' : '#EEF2FD') + ';font-size:16px;font-weight:700;color:' + (S.wipe ? '#FFFFFF' : '#B31B10') + '">' + (S.wipe ? 'Tap again to delete' : 'Delete my data') + '</button></section>' +
       '</div></div>';
@@ -1181,6 +1181,37 @@ h1,h2,p{margin:0}
     L = freshL();
     if (q.get('type') === 'recovery') { L.forgot = L.sent = L.codeOk = true; }
   }
+  // ---- What the account remembers: accounts.js does the work, this part picks the moment ----
+  /** Never change the page while someone is training, typing or answering. */
+  function calm() {
+    if (current === 'login') return true;
+    if (WK || SH) return false;
+    return !!P.missing(H) || !/^(check|goal|mine|password|rate)$/.test(current) && !/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName);
+  }
+  function cloud() {
+    clearTimeout(cloudSoon.t);
+    var me = who(), was = A.cloud;
+    return A.sync(calm).then(function (changed) {
+      if (who() !== me) return;
+      if (changed) {
+        var asked = P.missing(H);
+        loadMe(); syncPush();
+        if (current === 'login') return;
+        if (asked && !P.missing(H) && /^(goal|body|check)$/.test(current)) location.hash = '#today'; else render(false);
+      } else if (was !== A.cloud && current === 'schedule') render(false);
+    });
+  }
+  function cloudSoon() { clearTimeout(cloudSoon.t); if (AUTH.session) cloudSoon.t = setTimeout(cloud, 2500); }
+  /** Right after a login: first get what the account remembers, so nothing is asked twice. Slow internet: go on after 8 seconds. */
+  function enterApp() {
+    return Promise.race([cloud(), new Promise(function (ok) { setTimeout(ok, 8000); })]).then(function () { L = freshL(); location.hash = firstPage(); });
+  }
+  function cloudText() {
+    if (!AUTH.session) return 'Your data is saved only on this phone. Log in, and your account remembers it on every phone.';
+    if (A.cloud === 'on' || A.cloud === 'waiting' || !A.cloud) return 'Your account remembers your goal, body, check-up, workouts and schedule. Log in on any phone and they are there.';
+    if (A.cloud === 'not_set_up') return 'Your data is saved only on this phone. The app owner still has to switch on saving in the account (the README shows how).';
+    return A.cloud === 'offline' || A.cloud === 'down' || A.cloud === 'server' ? 'Saved on this phone. It goes to your account when there is internet again.' : 'Saved on this phone. Saving in your account did not work this time. EasyFit tries again later.';
+  }
   function authStop(msg) { L.busy = false; L.msg = msg || ''; if (current === 'login') render(false); }
   function authFail(e) { if (e.code === 'user_already_exists' || e.code === 'email_exists') { L.mode = 'have'; L.password = ''; } authStop(say(e)); }
   var SHORT = 'Let’s make the password a little longer: ' + MIN_PASSWORD + ' characters or more.';
@@ -1190,7 +1221,7 @@ h1,h2,p{margin:0}
     if (!L.password) return authStop('Now type your password.');
     if (L.mode === 'new' && L.password.length < MIN_PASSWORD) return authStop(SHORT);
     L.busy = true; L.msg = ''; render(false);
-    (L.mode === 'new' ? A.signUp : A.logIn)(L.email, L.password).then(function () { L = freshL(); location.hash = firstPage(); }, authFail);
+    (L.mode === 'new' ? A.signUp : A.logIn)(L.email, L.password).then(enterApp, authFail);
   }
   function sendCode() {
     if (L.busy) return;
@@ -1206,7 +1237,7 @@ h1,h2,p{margin:0}
     // The code works only once: after it, only the password still has to be saved.
     (L.codeOk ? Promise.resolve() : A.useCode(L.email, L.code).then(function () { L.codeOk = true; }))
       .then(function () { return A.newPassword(L.newPw); })
-      .then(function () { L = freshL(); location.hash = firstPage(); }, authFail);
+      .then(enterApp, authFail);
   }
   function changePassword() {
     var p = S.pw, me = S, stop = function (t) { if (S !== me) return; p.busy = false; p.msg = t; if (current === 'password') render(false); };
@@ -1217,6 +1248,13 @@ h1,h2,p{margin:0}
     A.changePassword(p.cur, p.next).then(function () { if (S !== me) return; S.pw = freshS().pw; S.pwOk = true; location.hash = '#schedule'; }, function (e) { stop(say(e)); });
   }
   function logOut() {
+    if (logOut.busy) return;
+    logOut.busy = true;
+    // First save what the account does not have yet, 4 seconds at most. What is not saved stays on this phone.
+    var last = A.unsaved() ? Promise.race([A.sync(function () { return false; }), new Promise(function (ok) { setTimeout(ok, 4000); })]) : Promise.resolve();
+    last.then(function () { logOut.busy = false; if (AUTH.session) leaveAccount(); });
+  }
+  function leaveAccount() {
     var t = AUTH.session && AUTH.session.access;
     // First take this phone off the reminder list: that still needs the login.
     var off = stopPush();
@@ -1225,14 +1263,14 @@ h1,h2,p{margin:0}
     L = freshL(); location.hash = '#login';
   }
 
-  // ---- My data: saved only on this phone, one set for each account -------------------------------
+  // ---- My data: saved on this phone, one set for each account. With a login the account keeps a copy (cloud) ----
   var H, ST, WK, X, MY; // MY: where I train and what I have
   function iso(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function num(n) { return String(Math.round(n * 10) / 10); }
   function who() { return ukey(''); }
   function ukey(k) { return 'easyfit-' + k + ':' + (AUTH.session ? AUTH.session.email : 'phone'); }
   function read(k, d) { try { var v = JSON.parse(localStorage.getItem(ukey(k)) || 'null'); return Object.assign(d, v || {}); } catch (e) { return d; } }
-  function write(k, v) { try { if (v) localStorage.setItem(ukey(k), JSON.stringify(v)); else localStorage.removeItem(ukey(k)); } catch (e) {} }
+  function write(k, v) { try { if (v) localStorage.setItem(ukey(k), JSON.stringify(v)); else localStorage.removeItem(ukey(k)); } catch (e) {} if (EasyAccounts.CLOUD.indexOf(k) >= 0) cloudSoon(); }
   function loadMe() {
     H = read('health', { goal: 'build', picks: ['Chest', 'Lats'], weight: null, height: null, age: null, exp: '', limitKg: 15, weights: [], scan: {}, report: { avoid: [] }, stops: [], stopsAnswered: false, surgery: '', surgeries: [], pain: '', pains: [] });
     ST = read('training', { lift: {}, log: [], easier: false, hurt: {}, physio: '' }); ST.fix = ST.fix || {};
@@ -1423,7 +1461,7 @@ h1,h2,p{margin:0}
 
   screens.check = function () {
     var s = CK.step, body;
-    var head = [['Your body', 'Your numbers stay on this phone.'], ['Your bilan', 'Your check-up results. No bilan yet? Tap Continue and add it later.'], ['Your health', 'Answer for today. EasyFit uses this to leave out exercises that could be bad for you.']][s];
+    var head = [['Your body', AUTH.session ? 'Your account remembers this, so you fill it in once.' : 'Your numbers stay on this phone.'], ['Your bilan', 'Your check-up results. No bilan yet? Tap Continue and add it later.'], ['Your health', 'Answer for today. EasyFit uses this to leave out exercises that could be bad for you.']][s];
     if (s === 0) body = ckCard('About you', '', nameField() + numField('weight', '70') + numField('height', '170') + numField('age', '30')) +
       ckCard('How long have you trained at a gym?', '', wrapChips([['new', 'I’m new'], ['some', 'A few months'], ['regular', 'Over a year']].map(function (x) { return chip('exp', x[0], x[1], H.exp === x[0]); }).join(''))) +
       ckCard('Your limit', 'EasyFit never goes above this weight. 15 kg is a good start.', numField('limitKg', '15'));
@@ -1488,7 +1526,7 @@ h1,h2,p{margin:0}
     var main = 'width:100%;height:56px;flex:none;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(90,0,0,.3);' + (L.busy ? 'opacity:.75;' : '');
     var white = 'padding:18px 20px;border-radius:28px;background:rgba(255,255,255,.94);color:#0F1220;';
     var msg = '<p id="authMsg" role="status" style="' + (L.msg ? '' : 'display:none;') + 'padding:12px 16px;border-radius:22px;background:rgba(255,255,255,.92);font-size:15px;line-height:21px;font-weight:600;color:#0F1220;text-align:center">' + esc(L.msg) + '</p>';
-    var sub = L.forgot ? 'It happens to everyone. Let’s get you back in.' : L.mode === 'new' ? 'Make a free account to use your coach. Your body and health details stay on this phone.' : 'Log in to find your account and your coach.';
+    var sub = L.forgot ? 'It happens to everyone. Let’s get you back in.' : L.mode === 'new' ? 'Make a free account. It remembers your goal, body, health answers and workouts, so you fill them in once.' : 'Log in to find your account and your coach.';
     var emailIn = '<label style="display:block"><span class="sr">Your email</span><input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Your email" value="' + esc(L.email) + '" style="' + field + '"></label>';
     var body, stay = 'Continue without an account';
     if (A.state !== 'on') {
@@ -1839,7 +1877,7 @@ h1,h2,p{margin:0}
     ckBack: function () { CK.step--; CK.msg = ''; render('back'); return true; },
     ckNext: function () { checkNext(); return true; },
     useDays: function () { setPlan(P.setDays(SCH, P.bestDays(H, chk()), iso()), 'New days saved'); return true; },
-    wipe: function () { if (!S.wipe) { S.wipe = true; return; } stopPush(); EasyAccounts.KINDS.forEach(function (k) { write(k, null); }); S = freshS(); loadMe(); location.hash = '#goal'; return true; },
+    wipe: function () { if (!S.wipe) { S.wipe = true; return; } stopPush(); EasyAccounts.KINDS.forEach(function (k) { write(k, null); }); A.forget(); S = freshS(); loadMe(); cloud(); location.hash = '#goal'; return true; },
     logKg: function () {
       var v = parseFloat(document.getElementById('kgNow').value.replace(',', '.'));
       S.kgMsg = v >= 30 && v <= 300 ? '' : 'Type your weight in kg, between 30 and 300.';
@@ -1908,7 +1946,7 @@ h1,h2,p{margin:0}
     skipLogin: function () { A.stayLocal(); try { sessionStorage.setItem(STAY, '1'); } catch (e) {} S = freshS(); loadMe(); location.hash = firstPage(); return true; },
     tryAccounts: function () { A.state = 'unknown'; checkLogin(); },
     owner: function () { L.owner = !L.owner; },
-    move: function (a) { if (!A.answer(a === 'yes')) { S.moveMsg = 'That didn’t work: this phone may be full. Nothing changed.'; return; } S = freshS(); loadMe(); syncPush(); location.hash = firstPage(); return true; },
+    move: function (a) { if (!A.answer(a === 'yes')) { S.moveMsg = 'That didn’t work: this phone may be full. Nothing changed.'; return; } S = freshS(); loadMe(); syncPush(); cloudSoon(); location.hash = firstPage(); return true; },
     toPassword: function () { location.hash = '#password'; return true; },
     logout: function () { logOut(); return true; },
     toLogin: function () { if (AUTH.session) { A.expire(); return true; } AUTH.localOnly = false; A.save(); L = freshL(); location.hash = '#login'; return true; },
@@ -2034,6 +2072,9 @@ h1,h2,p{margin:0}
   try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
   window.addEventListener('hashchange', function () { emailLink(); render(true); });
   setInterval(tick, 500);
+  window.addEventListener('hashchange', function () { if (A.cloud === 'waiting') cloudSoon(); });
+  window.addEventListener('online', cloudSoon);
+  document.addEventListener('visibilitychange', function () { if (document.hidden ? A.unsaved() : AUTH.session) cloud(); });
   /** Fill the phone's screen, whatever its height. On a computer: a phone in the middle of the page. */
   function fit() {
     var stage = document.getElementById('stage'), w = stage.clientWidth, h = stage.clientHeight, small = w <= 500, s, crop = 0;
@@ -2057,6 +2098,7 @@ h1,h2,p{margin:0}
   emailLink();
   render(true);
   A.token(); // renew the login if it is time, so an old one is noticed when the app opens
+  cloud();
   syncPush();
 })();
 </script>

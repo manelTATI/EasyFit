@@ -59,8 +59,16 @@ check these two lines for every exercise. Run `npm test` after any change.
 ## Your data
 
 Name, achievements, body, check-up, surgery, pain, workouts (each set with its kg and reps, the last 1,000 workouts), your own
-workouts, your weights and your schedule are saved in the browser on the phone only, one set
-for each account. They are never sent to a server, so they do not follow you to another phone. Clearing the browser's data deletes them.
+workouts, your weights and your schedule are saved in the browser on the phone, one set for each account.
+With a login, a copy is kept in the account (Supabase, table `profiles`), so a new phone or browser does not ask again. It includes the
+health answers. Each person can only read their own row; the owner of the Supabase project can read all of them. Without a login, nothing is
+sent, and clearing the browser's data deletes everything. "Delete my data" also deletes the copy in the account.
+
+The app works offline and saves the copy later. If two phones changed something, both are added together and the stricter limits stay.
+A workout that is still going on, and today's extra exercises, stay on the phone.
+
+To switch this on: in Supabase, open SQL Editor, paste everything from `tools/profiles.sql` and run it. Until then the app
+works, but only remembers on the phone.
 
 Several people can use one phone. After logging out, nothing from the last person is on the screen. If someone used EasyFit
 without an account and somebody logs in, EasyFit asks "Is the EasyFit data on this phone yours?". Nothing moves without a yes, because

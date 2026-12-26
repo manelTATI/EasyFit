@@ -236,3 +236,78 @@ test('the coach: strangers are out as soon as the keys are in Vercel', async () 
     assert.equal(ai, 1);
   } finally { globalThis.fetch = real; delete process.env.SUPABASE_URL; delete process.env.SUPABASE_PUBLISHABLE_KEY; }
 });
+
+// ---- What the account remembers ----
+const full = (more = {}) => ({ goal: 'lose', picks: ['Abs'], weight: 70, height: 170, age: 30, exp: 'some', limitKg: 15, weights: [], scan: {}, report: { avoid: [] }, stops: [], stopsAnswered: true, surgery: 'no', surgeries: [], pain: 'no', pains: [], ...more });
+const ME = 'a@example.com', workout = (date) => ({ date, name: 'Full body A', items: [] });
+async function two() {
+  const supabase = fakeSupabase(), a = phone({ supabase }), b = phone({ supabase });
+  await a.A.signUp(ME, 'secret1');
+  a.put('health', ME, full()); a.put('training', ME, { lift: {}, log: [workout('2026-12-20')] }); a.put('schedule', ME, { week: [], rev: 1, notify: true, push: true });
+  assert.equal(await a.A.sync(), false); assert.equal(a.A.cloud, 'on'); assert.equal(a.A.unsaved(), false);
+  await b.A.logIn(ME, 'secret1');
+  return { supabase, a, b };
+}
+test('a new phone gets everything back after the login', async () => {
+  const { supabase, b } = await two();
+  assert.equal(await b.A.sync(), true);
+  assert.deepEqual(b.get('health', ME), full()); assert.equal(b.get('training', ME).log.length, 1);
+  assert.deepEqual(b.get('schedule', ME), { week: [], rev: 1 }); // reminders are for each phone
+  assert.equal(await b.A.sync(), false);
+  assert.equal(supabase.rows.size, 1);
+});
+test('default answers on a new phone never win from the account', async () => {
+  const { b } = await two();
+  b.put('health', ME, { goal: 'build', picks: ['Chest'], surgery: '' });
+  await b.A.sync();
+  assert.equal(b.get('health', ME).goal, 'lose');
+});
+test('a change goes to the other phone; two changes are added, each workout once', async () => {
+  const { supabase, a, b } = await two();
+  await b.A.sync();
+  a.put('health', ME, full({ goal: 'strong' })); await a.A.sync();
+  assert.equal(await b.A.sync(), true); assert.equal(b.get('health', ME).goal, 'strong');
+  a.put('training', ME, { lift: {}, log: [workout('2026-12-20'), workout('2026-12-21')] }); await a.A.sync();
+  b.put('training', ME, { lift: {}, log: [workout('2026-12-20'), workout('2026-12-22')] }); await b.A.sync(); await a.A.sync();
+  for (const log of [a.get('training', ME).log, b.get('training', ME).log, supabase.rows.get(ME).data.training.log]) assert.deepEqual(log.map((l) => l.date), ['2026-12-20', '2026-12-21', '2026-12-22']);
+});
+test('not while training: the phone waits, and nothing is written over', async () => {
+  const { supabase, a, b } = await two();
+  await b.A.sync();
+  a.put('health', ME, full({ goal: 'fit' })); await a.A.sync();
+  b.put('mine', ME, { at: 'home' });
+  assert.equal(await b.A.sync(() => false), false); assert.equal(b.A.cloud, 'waiting');
+  assert.equal(b.get('health', ME).goal, 'lose'); assert.equal(supabase.rows.get(ME).data.health.goal, 'fit');
+  await b.A.sync(() => true);
+  assert.equal(supabase.rows.get(ME).data.mine.at, 'home');
+});
+test('offline or not set up: the data stays on the phone and goes later', async () => {
+  const { supabase, a } = await two();
+  a.put('health', ME, full({ age: 31 })); a.online = false;
+  assert.equal(await a.A.sync(), false); assert.equal(a.A.cloud, 'offline'); assert.equal(a.A.unsaved(), true);
+  a.online = true; supabase.table = false; await a.A.sync(); assert.equal(a.A.cloud, 'not_set_up');
+  supabase.table = true; await a.A.sync(); assert.equal(supabase.rows.get(ME).data.health.age, 31);
+});
+test('a full phone keeps what it had', async () => {
+  const { a, b } = await two();
+  await b.A.sync(); a.put('health', ME, full({ age: 32 })); await a.A.sync();
+  b.full = true; assert.equal(await b.A.sync(), false); b.full = false;
+  assert.equal(b.A.cloud, 'full'); assert.equal(b.get('health', ME).age, 30);
+});
+test('"Delete my data" also deletes it in the account, also when offline first', async () => {
+  const { supabase, a, b } = await two();
+  await b.A.sync();
+  for (const k of globalThis.EasyAccounts.KINDS) a.store.delete(`easyfit-${k}:${ME}`);
+  a.A.forget(); a.online = false; await a.A.sync(); assert.equal(supabase.rows.size, 1);
+  a.online = true; assert.equal(await a.A.sync(), false); assert.equal(supabase.rows.size, 0);
+  await b.A.sync(); assert.equal(supabase.rows.size, 0); // the other phone does not bring it back by itself
+});
+test('another person on the same phone gets nothing of it', async () => {
+  const { supabase, a } = await two();
+  a.A.logOut(); await a.A.signUp('b@example.com', 'secret2');
+  assert.equal(await a.A.sync(), false); assert.equal(a.get('health', 'b@example.com'), null); assert.equal(supabase.rows.has('b@example.com'), false);
+});
+test('no login: nothing is sent', async () => {
+  const p = phone(); p.A.stayLocal(); p.put('health', 'phone', full());
+  assert.equal(await p.A.sync(), false); assert.equal(p.supabase.log.length, 0);
+});

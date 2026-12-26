@@ -7,6 +7,10 @@ var EasyAccounts = (function () {
   'use strict';
   /** What is saved on the phone for each person: easyfit-<kind>:<email>, or :phone without an account. */
   var KINDS = ['health', 'training', 'extra', 'workout', 'saved', 'schedule', 'mine'];
+  /** What the account remembers on the server (tools/profiles.sql). Today's extras and a workout that is going on stay on the phone. */
+  var CLOUD = ['health', 'training', 'saved', 'schedule', 'mine'];
+  // Parts of the schedule that are about this phone, not about the person.
+  var HERE = ['notify', 'push', 'pushWhy', 'fired', 'cal'];
   var MIN_PASSWORD = 6;
   // Supabase's codes for a login that is over. Anything else (no internet, a wrong key, a pause) must not log anyone out.
   var OVER = ['refresh_token_not_found', 'refresh_token_already_used', 'session_expired', 'session_not_found', 'user_not_found', 'user_banned', 'invalid_grant', 'bad_jwt', 'validation_failed'];
@@ -207,6 +211,110 @@ var EasyAccounts = (function () {
       return true;
     }
 
+    // ---- What the account remembers: one row on the server for each person ----
+    var syncing = null;
+    A.cloud = ''; // '' not tried yet | 'on' | 'waiting' (newer data is ready, but not now) | 'not_set_up' | another problem
+    function parse(k) { try { return JSON.parse(get(k)); } catch (e) { return null; } }
+    function part(o, keep) { var out = {}, k; for (k in o) if ((HERE.indexOf(k) >= 0) === keep) out[k] = o[k]; return out; }
+    function pack(me) {
+      var out = {};
+      CLOUD.forEach(function (k) { var v = parse('easyfit-' + k + ':' + me); if (v) out[k] = k === 'schedule' ? part(v, false) : v; });
+      return out;
+    }
+    /** A short fingerprint: did anything change since the last save? */
+    function print(o) {
+      var t = JSON.stringify(o), a = 5381, b = 52711, i;
+      for (i = 0; i < t.length; i++) { a = a * 33 ^ t.charCodeAt(i); b = b * 31 ^ t.charCodeAt(i); }
+      return t.length + '.' + (a >>> 0) + '.' + (b >>> 0);
+    }
+    /** What this phone knows about the row: { rev, sum } of the last save, or { gone } when it must still be deleted. */
+    function meta(me) { return parse('easyfit-sync:' + me) || {}; }
+    function setMeta(me, m) { try { store.setItem('easyfit-sync:' + me, JSON.stringify(m)); } catch (e) {} }
+    /** Put the server's data on the phone. When it does not fit, everything stays as it was. */
+    function unpack(me, data) {
+      var old = {}, k;
+      try {
+        CLOUD.forEach(function (x) {
+          var key = 'easyfit-' + x + ':' + me, v = data[x];
+          old[key] = get(key);
+          if (v && x === 'schedule') v = Object.assign({}, v, part(parse(key) || {}, true));
+          if (v) store.setItem(key, JSON.stringify(v)); else store.removeItem(key);
+        });
+      } catch (e) {
+        for (k in old) try { if (old[k]) store.setItem(k, old[k]); else store.removeItem(k); } catch (e2) {}
+        throw { code: 'full' };
+      }
+    }
+    /** Two phones changed something: add them together, each workout once, and keep the stricter limits. */
+    function merge(a, b) {
+      if (a.training && b.training) {
+        var seen = (a.training.log || []).map(function (l) { return JSON.stringify(l); });
+        b = Object.assign({}, b, { training: Object.assign({}, b.training, { log: (b.training.log || []).filter(function (l) { return seen.indexOf(JSON.stringify(l)) < 0; }) }) });
+      }
+      return Object.assign({}, a, env.plan.join(a, b));
+    }
+    function row(method, query, body, t) {
+      return check().then(function (c) {
+        if (!c) throw { code: A.state === 'offline' || A.state === 'server' ? 'offline' : 'not_set_up' };
+        return timed(env.fetch(c.url + '/rest/v1/profiles' + query, { method: method, headers: { apikey: c.anon, authorization: 'Bearer ' + t, 'content-type': 'application/json', prefer: 'return=representation' }, body: body ? JSON.stringify(body) : undefined }), 15000)
+          .catch(function () { throw { code: 'offline' }; });
+      }).then(function (r) {
+        if (!r.ok) throw { code: r.status === 404 ? 'not_set_up' : r.status === 409 ? 'again' : r.status > 500 ? 'offline' : 'failed' };
+        return r.json();
+      });
+    }
+    /**
+     * Make the phone and the account the same. may(): is this a good moment to change what is on the screen?
+     * Gives true when the data on the phone changed. Never rejects: A.cloud says how it went.
+     */
+    function sync(may) {
+      if (syncing) return syncing.then(function () { return sync(may); });
+      if (!A.auth.session) return Promise.resolve(false);
+      var me = A.auth.session.email, tok;
+      function same() { if (!A.auth.session || A.auth.session.email !== me) throw { code: 'left' }; }
+      function put(rev, sum) { same(); return function (rows) { if (!rows[0]) throw { code: 'again' }; if (!meta(me).gone) setMeta(me, { rev: rows[0].rev, sum: sum }); }; }
+      function send(rev) {
+        same();
+        var data = pack(me), done = put(rev, print(data));
+        return (rev ? row('PATCH', '?select=rev&rev=eq.' + rev, { data: data }, tok) : row('POST', '?select=rev', { data: data }, tok)).then(done);
+      }
+      function once() {
+        return Promise.resolve(meta(me).gone && row('DELETE', '?select=rev&rev=not.is.null', null, tok).then(function () { setMeta(me, {}); }))
+          .then(function () { return row('GET', '?select=rev', null, tok); }).then(function (rows) {
+            same();
+            var here = pack(me), any = Object.keys(here).length > 0, m = any ? meta(me) : {}, changed = print(here) !== m.sum;
+            // Deleted on another phone: do not bring it back by itself.
+            if (!rows[0]) return any && (!m.rev || changed) ? send().then(function () { return false; }) : false;
+            if (rows[0].rev === m.rev) return changed ? send(m.rev).then(function () { return false; }) : false;
+            return row('GET', '?select=rev,data', null, tok).then(function (rows) {
+              same();
+              var r = rows[0], d = r && r.data;
+              if (!r || meta(me).gone) throw { code: 'again' };
+              if (!d || typeof d !== 'object') throw { code: 'failed' };
+              if (may && !may()) throw { code: 'waiting' };
+              here = pack(me); changed = print(here) !== m.sum;
+              var noLog = !(here.training && (here.training.log || []).length), empty = env.plan.missing(here.health) && noLog;
+              if (m.rev ? !changed : empty) { unpack(me, d); setMeta(me, { rev: r.rev, sum: print(pack(me)) }); return true; }
+              // The first time on this phone the account comes first; after that, what was just changed here.
+              unpack(me, m.rev || env.plan.missing(d.health) && !env.plan.missing(here.health) ? merge(here, d) : merge(d, here));
+              setMeta(me, { rev: r.rev, sum: '' });
+              return send(r.rev).then(function () { return true; }, function () { return true; }); // not sent: the next time
+            });
+          });
+      }
+      syncing = token().then(function (t) {
+        if (!t) throw { code: A.why || 'offline' };
+        tok = t;
+        return once().catch(function (e) { if (e && e.code === 'again') return once(); throw e; });
+      }).then(function (changed) { A.cloud = 'on'; return changed; }, function (e) { if (!e || e.code !== 'left') A.cloud = e && e.code || 'failed'; return false; })
+        .then(function (changed) { syncing = null; return changed; });
+      return syncing;
+    }
+    /** Is there something on this phone that the account does not have yet? */
+    function unsaved() { var s = A.auth.session; if (!s) return false; var m = meta(s.email), p = pack(s.email); return !!m.gone || Object.keys(p).length > 0 && print(p) !== m.sum; }
+    /** "Delete my data": the row on the server goes too, now or when there is internet again. */
+    function forget() { if (A.auth.session) setMeta(A.auth.session.email, { gone: true }); }
+
     A.auth = saved();
     // The schedule was one for the whole phone. It belongs to whoever used the app without an account; a person who is logged in is asked.
     var oldPlan = get('easyfit-schedule');
@@ -219,8 +327,9 @@ var EasyAccounts = (function () {
     A.check = check; A.call = call; A.token = token; A.enter = enter; A.expire = expire; A.save = save; A.saved = saved;
     A.logIn = logIn; A.signUp = signUp; A.sendReset = sendReset; A.useCode = useCode; A.newPassword = newPassword; A.changePassword = changePassword;
     A.logOut = logOut; A.stayLocal = stayLocal; A.guestHas = guestHas; A.mineHas = mineHas; A.answer = answer;
+    A.sync = sync; A.unsaved = unsaved; A.forget = forget;
     return A;
   }
-  return { create: create, say: say, KINDS: KINDS, MIN_PASSWORD: MIN_PASSWORD };
+  return { create: create, say: say, KINDS: KINDS, CLOUD: CLOUD, MIN_PASSWORD: MIN_PASSWORD };
 })();
 if (typeof globalThis !== 'undefined') globalThis.EasyAccounts = EasyAccounts;
