@@ -962,7 +962,8 @@ h1,h2,p{margin:0}
   }
   function won() { var n = P.badges(ST.log, SCH.pauses).filter(function (b) { return ST.badges[b.id] === iso(); }); return n.length ? '<b>New achievement: ' + n.map(function (b) { return b.name.toLowerCase(); }).join(', ') + '.</b><br>' : ''; }
   function nextPill() {
-    var n = nextSession();
+    // Today's workout stays here until it is done, also when its time has passed. Not on a day when nothing can start.
+    var l = /^(plan|pain|next)$/.test(todayState()) ? planOn().list : [], i = P.doneOn(l, logOn(iso())).indexOf(false), n = i < 0 ? nextSession() : Object.assign({ today: true }, l[i]);
     var label = n ? (n.today ? 'Today' : DAY_SHORT[P.weekday(n.date)]) + ' ' + fmtT(n.t) : 'My schedule';
     return '<a href="#schedule" class="tap" aria-label="Schedule and reminders, next workout ' + label + '" style="position:absolute;right:14px;top:66px;height:44px;padding:0 16px 0 12px;border-radius:999px;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:#0F1220;text-decoration:none;z-index:3;' + GL + '">' +
       icon('M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0', '#2456E6', 20, 2) + label + '</a>';
