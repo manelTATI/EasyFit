@@ -55,3 +55,19 @@ test('backups: new sets, old workouts, own names, own schedule; nothing strange 
   assert.equal(P.readBackup(file({ lift: {}, log: [], hurt: {} }, { schedule: { ...sch, week: [[], []] } })), null);
   assert.ok(P.readBackup(file({ lift: {}, log: Array(1000).fill(day()), hurt: {} }))); assert.equal(P.readBackup(file({ lift: {}, log: Array(1001).fill(day()), hurt: {} })), null);
 });
+test('my version of a suggestion: only what I changed is fixed, and the safety rules still win', () => {
+  const list = [{ id: 'walk', mins: 5 }, { id: 'leg-press' }, { id: 'chest-press', sets: 5, reps: 12 }], p = P.edited('Upper body A', list, h, c, {});
+  assert.deepEqual(p.items.map((i) => [i.id, i.k]), [['walk', 0], ['leg-press', 1], ['chest-press', 2]]);
+  const plain = P.item('leg-press', h, c, {});
+  assert.deepEqual([p.items[1].sets, p.items[1].reps, p.items[1].rest], [plain.sets, plain.reps, plain.rest]);
+  assert.deepEqual([p.items[2].sets, p.items[2].reps], [5, '12']); assert.equal(p.name, 'Upper body A'); assert.ok(!p.own);
+  const k = { ...h, pain: 'yes', pains: [{ area: 'knee', score: 6 }] }, q = P.edited('Upper body A', list, k, P.check(k), {});
+  assert.ok(q.all[1].no); assert.ok(q.items.every((i) => i.id !== 'leg-press')); assert.equal(q.items.at(-1).k, 2);
+  assert.ok(q.items.at(-1).sets <= P.rhythm(k, P.check(k), {}).sets);
+});
+test('backups keep my versions, and nothing strange gets in', () => {
+  const file = (edits) => JSON.parse(JSON.stringify({ app: 'easyfit', v: 1, health: h, training: { lift: {}, log: [], hurt: {} }, saved: {}, mine: { at: 'gym', gear: null, own: [], edits } }));
+  assert.deepEqual(P.readBackup(file({ 'Upper body A': [{ id: 'leg-press' }, { id: 'chest-press', sets: 5 }] })).mine.edits, { 'Upper body A': [{ id: 'leg-press' }, { id: 'chest-press', sets: 5 }] });
+  assert.deepEqual(P.readBackup(file(undefined)).mine.edits, {});
+  for (const bad of [{ Strange: [] }, { 'Upper body A': [{ id: 'nope' }] }, { 'Upper body A': [{ id: 'leg-press', sets: '<b>' }] }]) assert.equal(P.readBackup(file(bad)), null);
+});

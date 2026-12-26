@@ -186,15 +186,15 @@ h1,h2,p{margin:0}
     else if (st === 'done' || all) hero = heroCard('Done for today', para(won() + 'Well done. Rest, drink water and sleep well. ' + nextText('Next: ', '.', true)), redLink('#progress', 'See my progress'));
     else {
       p = todayPlan();
-      if (p.few || !p.items.length) hero = heroCard('Not enough safe exercises', para(p.kind || p.own ? 'Nothing in ' + esc(p.name) + ' is safe or possible for you today. Pick something else below.' : 'With your limits, EasyFit can’t make a good workout. Ask your physio for exercises you can do.', true), redLink('#result', 'See my limits'), '', '#FFE8A3');
+      if (p.few || !p.items.length) hero = heroCard('Not enough safe exercises', para(p.kind || p.own ? 'Nothing in ' + esc(p.name) + ' is safe or possible for you today. Pick something else below.' : 'With your limits, EasyFit can’t make a good workout. Ask your physio for exercises you can do.', true), p.edited ? redBtn('sugReset', 'Back to EasyFit’s suggestion') : redLink('#result', 'See my limits'), '', '#FFE8A3');
       else {
         var any = !/^(Upper|Full|Lower) body [AB]$/.test(p.name), lower = /^Lower/.test(p.name) || any, leg = p.items.filter(function (i) { var e = P.BY[i.id]; return any ? p.kind || P.strength(e) : e.group === 'Legs'; })[0] || p.items[0];
         var img = lower ? (leg ? '<img src="' + pic(leg.id) + '" alt="" style="position:absolute;right:14px;top:100px;width:170px;height:170px;border-radius:34px;object-fit:cover">' : '') : '<img src="' + IMG + 'body-front-chest.webp" alt="" style="position:absolute;left:152px;top:42px;width:237px;height:620px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">';
         var running = WK && WK.date === iso();
         hero = heroCard(esc(p.kind === 'cardio' ? P.BY[p.items[0].id].name : p.name), para((p.kind === 'cardio' ? 'Easy pace' : p.items.length + (p.kind ? ' stretches' : p.items.length === 1 ? ' exercise' : ' exercises')) + '<br>about ' + p.mins + ' min' + (p.all && p.all.length > p.items.length ? '<br>' + (p.all.length - p.items.length) + ' left out today' : '')) + (c.status === 'adapted' ? para('<a href="#result">Adapted to your check-up</a>') : ''),
           '<div style="position:relative;height:70px;padding:0 9px 0 21px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;' + GD + '"><div style="color:#FFFFFF"><div style="font-size:17px;line-height:22px;font-weight:700">' + (t.none ? 'Any time today' : t.pick ? 'Your pick for today' : (t.today ? 'Today, ' : DAY_SHORT[P.weekday(t.date)] + ', ') + fmtT(t.t)) + '</div><div style="font-size:14px;line-height:17px;color:rgba(255,255,255,.9)">' + (t.pick || t.none ? (place().at === 'home' ? 'At home' : 'At the gym') : (t.today ? '<span id="soon">' + soon() + '</span>' : 'Or start it today')) + '</div></div>' +
-          '<button type="button" data-act="startWk" class="tap" style="width:' + (running ? 128 : 114) + 'px;height:52px;gap:8px;font-size:18px;' + RED + 'box-shadow:0 8px 20px rgba(120,10,0,.3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>' + (running ? 'Go on' : 'Start') + '</button></div>', (img || '<span></span>') + (running ? '' : '<button type="button" data-act="change" class="tap" style="position:absolute;right:14px;top:14px;z-index:2;height:44px;padding:0 18px;border-radius:999px;font-size:16px;font-weight:700;color:#FFFFFF;' + GD + '">Change</button>'));
-        list = '<h2 style="margin:22px 20px 0;font-size:21px;line-height:25px;font-weight:700">Your exercises</h2><div class="noscroll" style="margin-top:14px;display:flex;gap:12px;overflow-x:auto;padding:0 20px">' + p.items.map(function (i) {
+          '<button type="button" data-act="startWk" class="tap" style="width:' + (running ? 128 : 114) + 'px;height:52px;gap:8px;font-size:18px;' + RED + 'box-shadow:0 8px 20px rgba(120,10,0,.3)"><svg width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>' + (running ? 'Go on' : 'Start') + '</button></div>', (img || '<span></span>') + (running ? '' : '<button type="button" data-act="change" class="tap" style="position:absolute;right:14px;top:14px;z-index:2;height:44px;padding:0 18px;border-radius:999px;font-size:16px;font-weight:700;color:#FFFFFF;' + GD + '">Options</button>'));
+        list = !p.kind && !p.own && !running ? sugList(p) : '<h2 style="margin:22px 20px 0;font-size:21px;line-height:25px;font-weight:700">Your exercises</h2>' + (p.own && !running ? '<div style="margin:10px 14px 0">' + whiteBtn('go', 'Change my workout', '#mine-' + t.id) + '</div>' : '') + '<div class="noscroll" style="margin-top:14px;display:flex;gap:12px;overflow-x:auto;padding:0 20px">' + p.items.map(function (i) {
           var e = P.BY[i.id];
           return '<a href="#tutorial-' + e.id + '" class="tap" style="width:150px;flex:none;text-decoration:none;color:#0F1220"><img src="' + pic(e.id) + '" alt="" loading="lazy" style="display:block;width:150px;height:150px;border-radius:30px;object-fit:cover">' +
             '<div style="padding:8px 4px 0;font-size:17px;line-height:22px;font-weight:700">' + e.name + '</div><div style="padding:0 4px;font-size:14px;line-height:18px;color:#3B4258">' + setsText(i) + '</div></a>';
@@ -202,10 +202,33 @@ h1,h2,p{margin:0}
       }
     }
     if (st === 'plan') top = askCard();
-    list = (st === 'plan' ? '<div style="margin:14px 14px 0">' + placeSwitch() + '</div>' + otherCards() : '') + weekStrip() + list;
+    list = (st === 'plan' ? '<div style="margin:14px 14px 0">' + placeSwitch() + '</div>' : '') + list + (st === 'plan' ? otherCards() : '') + weekStrip();
     return '<div class="scr" style="background:' + LIGHT + '"><div class="noscroll" style="position:absolute;inset:0;overflow-y:auto;padding-bottom:110px"><div style="position:relative;height:136px">' +
       '<div style="position:absolute;left:20px;top:60px"><p style="font-size:16px;line-height:21px;font-weight:500;color:#3B4258">' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' }) + '</p><h1 style="margin-top:2px;max-width:185px;font-size:' + (H.name && H.name.length > 7 ? 26 : 34) + 'px;line-height:39px;font-weight:700;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + (H.name ? 'Hi, ' + esc(H.name) : 'Today') + '</h1></div>' + nextPill() + '</div>' +
       top + hero + list + '</div>' + tabBar('today') + '</div>';
+  };
+
+  /** The suggested workout, one row for each exercise. One tap opens everything you can change. */
+  function sugList(p) {
+    return '<div style="margin:22px 14px 0"><h2 style="padding:0 6px;font-size:21px;line-height:25px;font-weight:700">Your exercises</h2><p style="padding:2px 6px 0;font-size:15px;line-height:20px;color:#3B4258">' + (p.edited ? 'Your version. EasyFit keeps it for next time.' : 'Tap one to change, swap or remove it.') + '</p>' +
+      '<ol style="list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px">' + p.items.map(function (i) {
+        var e = P.BY[i.id];
+        return '<li data-key="' + i.k + i.id + '"><button type="button" data-act="sug" data-arg="' + i.k + '" class="tap" style="width:100%;min-height:76px;padding:8px 12px 8px 8px;border:0;border-radius:28px;background:#FFFFFF;box-shadow:0 6px 18px rgba(18,48,166,.06);display:flex;align-items:center;gap:12px;text-align:left"><img src="' + pic(e.id) + '" alt="" loading="lazy" style="width:60px;height:60px;flex:none;border-radius:20px;object-fit:cover"><span style="flex:1;min-width:0"><b style="display:block;font-size:17px;line-height:22px">' + e.name + '</b><span style="display:block;font-size:14px;line-height:19px;color:#3B4258">' + setsText(i) + '</span></span><span style="flex:none;padding:8px 14px;border-radius:999px;background:#EEF2FD;font-size:15px;line-height:20px;font-weight:700;color:#2456E6">Change</span></button></li>';
+      }).join('') + '</ol><div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">' + whiteBtn('sugAdd', 'Add an exercise') + (p.edited ? whiteBtn('sugReset', 'Back to EasyFit’s suggestion') : '') + '</div></div>';
+  }
+  sheets.sug = function () {
+    var l = todayPlan().items, i = l.filter(function (x) { return x.k === SH.i; })[0], at = l.indexOf(i); if (!i) return { title: '', body: '' };
+    var e = P.BY[i.id], m = sugLimits(e), st = function (act, label, k, unit) { return stepper(act, label, i[k], unit, m[k][0], m[k][1]); };
+    var b = function (act, arg, label, off) { return '<button type="button" data-act="' + act + '" data-arg="' + arg + '"' + (off ? ' disabled' : '') + ' class="tap" style="min-height:52px;border:0;border-radius:999px;background:#FFFFFF;font-size:16px;font-weight:700;color:#0F1220;opacity:' + (off ? .4 : 1) + '">' + label + '</button>'; };
+    return { title: e.name, body: '<button type="button" data-act="sugSwap" class="tap" style="flex:none;min-height:56px;border:0;border-radius:999px;background:#2456E6;font-size:18px;font-weight:700;color:#FFFFFF">Swap for another exercise</button>' +
+      (e.mins ? st('sgMins', 'Minutes', 'mins', '') : st('sgSets', 'Sets', 'sets', '') + (e.secs ? st('sgSecs', 'Hold', 'secs', ' s') : st('sgReps', 'Reps', 'reps', '')) + (e.kind === 'stretch' ? '' : st('sgRest', 'Rest', 'rest', ' s'))) +
+      (e.kg ? '<div style="padding:0 6px"><p style="margin-bottom:6px;font-size:18px;line-height:24px;font-weight:600">Weight</p>' + kgBox(e.id, kgNow(e.id), 'lift', S.hit[e.id]) + '</div>' : '') +
+      (m.lim ? '<p style="padding:0 6px;font-size:15px;line-height:21px;color:#3B4258">Because of your check-up, EasyFit limits the sets and keeps enough rest.</p>' : '') +
+      '<div class="duo">' + b('sugMove', -1, 'Move up', at < 1) + b('sugMove', 1, 'Move down', at === l.length - 1) + '</div><div class="duo">' + b('sugHow', e.id, 'How to do it') + b('sugRemove', '', '<span style="color:#B31B10">Remove</span>', l.length < 2) + '</div>' + redBtn('closeSheet', 'Done') };
+  };
+  sheets.sugSwap = function () {
+    var i = sugItem(), l = i ? P.swaps(i.id, chk(), ST, todayPlan().items.map(function (y) { return y.id; }), undefined, place()) : [];
+    return { title: 'Swap for', body: (l.length ? l.map(function (id) { return exRow(id, false, 'sugSwapTo'); }).join('') : '<p style="padding:0 6px 10px;font-size:17px;line-height:24px">There is no other safe exercise for the same muscles here. You can remove it and add a different one.</p>') + whiteBtn('sug', 'Back', SH.i) };
   };
 
   /** At the gym or at home. At home, only what they can do with the things they have. */
@@ -305,11 +328,11 @@ h1,h2,p{margin:0}
   };
   /** Pick exercises. What is blocked comes last, grey, with the reason. */
   sheets.pick = function () {
-    var q = (SH.q || '').trim().toLowerCase(), have = SH.to === 'own' ? (ownById(S.own) || { items: [] }).items.map(function (x) { return x.id; }) : WK ? WK.items.map(function (x) { return x.id; }) : [];
+    var q = (SH.q || '').trim().toLowerCase(), have = SH.to === 'own' ? (ownById(S.own) || { items: [] }).items.map(function (x) { return x.id; }) : SH.to === 'sug' ? todayPlan().items.map(function (x) { return x.id; }) : WK ? WK.items.map(function (x) { return x.id; }) : [];
     var list = okFirst(P.EX.filter(function (e) { return (SH.to === 'own' || P.fits(e.id, place()) && (SH.to !== 'wk' || e.kind !== 'cardio' || !WK.kind)) && (!SH.g || e.group === SH.g) && (!q || (e.name + ' ' + e.muscle + ' ' + e.group).toLowerCase().indexOf(q) >= 0); }));
-    return { title: SH.to === 'own' ? 'Add exercises' : 'Add an exercise', body: '<label style="flex:none;display:block"><span class="sr">Search exercises</span><input data-sheetq type="search" value="' + esc(SH.q || '') + '" placeholder="Exercise or muscle" style="' + FIN + 'width:100%;background:#FFFFFF;font-size:17px;font-weight:500"></label>' +
+    return { title: SH.to !== 'wk' ? 'Add exercises' : 'Add an exercise', body: '<label style="flex:none;display:block"><span class="sr">Search exercises</span><input data-sheetq type="search" value="' + esc(SH.q || '') + '" placeholder="Exercise or muscle" style="' + FIN + 'width:100%;background:#FFFFFF;font-size:17px;font-weight:500"></label>' +
       '<div class="noscroll" style="flex:none;display:flex;gap:8px;overflow-x:auto;margin:0 -14px;padding:0 14px">' + [''].concat(['Chest', 'Back', 'Legs', 'Shoulders', 'Arms', 'Core', 'Cardio', 'Stretching']).map(function (g) { return chip('pickGroup', g, g || 'All', (SH.g || '') === g, 'flex:none' + ((SH.g || '') === g ? '' : ';background:#FFFFFF')); }).join('') + '</div>' +
-      (list.length ? list.map(function (id) { return exRow(id, have.indexOf(id) >= 0, 'pickEx'); }).join('') : '<p style="padding:0 6px;font-size:16px">Nothing matches.</p>') + (SH.to === 'own' ? '<div style="position:sticky;bottom:0">' + redBtn('closeSheet', 'Done, ' + have.length + (have.length === 1 ? ' exercise' : ' exercises')) + '</div>' : '') };
+      (list.length ? list.map(function (id) { return exRow(id, have.indexOf(id) >= 0, 'pickEx'); }).join('') : '<p style="padding:0 6px;font-size:16px">Nothing matches.</p>') + (SH.to !== 'wk' ? '<div style="position:sticky;bottom:0">' + redBtn('closeSheet', 'Done, ' + have.length + (have.length === 1 ? ' exercise' : ' exercises')) + '</div>' : '') };
   };
   sheets.busy = function () { return { title: 'You have a workout in progress', body: '<p style="padding:0 6px;font-size:17px;line-height:24px">Finish it first, or throw it away. A workout you throw away is not saved.</p>' + redBtn('goWk', 'Go on with it') + whiteBtn('discard', SH.sure ? 'Tap again to throw it away' : 'Throw it away') }; };
 
@@ -324,7 +347,7 @@ h1,h2,p{margin:0}
   };
   sheets.change = function () {
     var t = session(), mv = t.today && !t.pick && !t.none, p = todayPlan(), n = p.kind ? 0 : p.items.length;
-    return { title: 'Change today', body: whiteBtn('easyList', 'Do something else') + (mv ? whiteBtn('moveToday', 'Move it to another day') + whiteBtn('skipToday', 'Skip today') : t.pick ? whiteBtn('unpick', 'Back to my plan') : '') +
+    return { title: 'Options for today', body: whiteBtn('easyList', 'Do something else') + (mv ? whiteBtn('moveToday', 'Move it to another day') + whiteBtn('skipToday', 'Skip today') : t.pick ? whiteBtn('unpick', 'Back to my plan') : '') +
       (n > 3 || X.date === iso() && X.short ? '<p style="padding:6px 6px 0;font-size:17px;line-height:23px;font-weight:700">I have less time</p><div style="display:flex;gap:8px">' + [20, 30, 45].map(function (m) { var on = X.date === iso() && X.short === m; return chip('less', m, m + ' min', on, 'flex:1' + (on ? '' : ';background:#FFFFFF')); }).join('') + '</div><p style="padding:0 6px;font-size:15px;line-height:21px;color:#3B4258">EasyFit keeps the warm-up and the first exercises, 3 at least.' + (X.short && X.date === iso() ? ' Now: ' + n + ' exercises, about ' + p.mins + ' min.' : '') + '</p>' : '') };
   };
   function every(fn) { return '<p style="padding:4px 6px 0;font-size:17px;line-height:23px;font-weight:700">For which weeks?</p><div class="duo">' + whiteBtn(fn, 'Just this week', 'one') + whiteBtn(fn, 'Every week', 'all') + '</div>'; }
@@ -1023,7 +1046,7 @@ h1,h2,p{margin:0}
   };
 
   function saveBackup() {
-    var data = { app: 'easyfit', v: 1, health: H, training: ST, saved: S.saved, mine: { at: MY.at, gear: MY.gear, own: MY.own }, schedule: { week: SCH.week, over: SCH.over, pauses: SCH.pauses, time: SCH.time, lead: SCH.lead } }, name = 'easyfit-backup-' + iso() + '.json';
+    var data = { app: 'easyfit', v: 1, health: H, training: ST, saved: S.saved, mine: { at: MY.at, gear: MY.gear, own: MY.own, edits: MY.edits }, schedule: { week: SCH.week, over: SCH.over, pauses: SCH.pauses, time: SCH.time, lead: SCH.lead } }, name = 'easyfit-backup-' + iso() + '.json';
     var file = new File([JSON.stringify(data)], name, { type: 'application/json' });
     var say = function (t) { S.bakMsg = t; if (current === 'schedule') render(false); };
     var ok = 'Backup made. Keep it private: it has your health answers in it.';
@@ -1276,7 +1299,7 @@ h1,h2,p{margin:0}
     ST = read('training', { lift: {}, log: [], easier: false, hurt: {}, physio: '' }); ST.fix = ST.fix || {};
     X = read('extra', { date: '', add: [] });
     WK = read('workout', {}); if (!WK.items) WK = null; else wkAll().forEach(function (i) { if (!i.rows) { i.rows = P.oldRows(i); delete i.sd; } });
-    MY = read('mine', { at: 'gym', gear: null, own: [] });
+    MY = read('mine', { at: 'gym', gear: null, own: [] }); MY.edits = MY.edits || {};
     S.saved = read('saved', {});
     var p = read('schedule', {}), had = p.week || p.days; SCH = P.schedule(p, iso());
     if (had && !p.week) saveSch();
@@ -1298,7 +1321,12 @@ h1,h2,p{margin:0}
   function saveWK() { write('workout', WK); }
   function chk() { return P.check(H); }
   function why(id) { return P.blocked(id, chk(), ST.hurt); }
-  function planFor(name) { return P.build(name, H, chk(), ST, undefined, place()); }
+  /** EasyFit's workout with this name, or the person's own version of it. */
+  function suggest(name, at) {
+    var c = chk(), n = P.nameAt(name, at), l = MY.edits[n];
+    return l && l.length && c.status !== 'stop' && c.status !== 'todo' ? P.edited(n, l, H, c, ST, undefined, at) : P.build(name, H, c, ST, undefined, at);
+  }
+  function planFor(name) { return suggest(name, place()); }
   /** Everything planned for today is done, and nothing else was picked. */
   function allDone() { var l = planOn().list; return !(X.date === iso() && X.pick) && !WK && l.length > 0 && P.doneOn(l, logOn(iso())).indexOf(false) < 0; }
   /** The session to show on Today: what they picked, today's plan, or the next one. */
@@ -1317,13 +1345,43 @@ h1,h2,p{margin:0}
     if (x.kind === 'cardio') return P.cardio(x.act, x.mins, H, chk(), ST, undefined, at);
     if (x.kind === 'stretch') return P.stretch(x.name, H, chk(), ST);
     if (x.k === 'own' && ownById(x.id)) return P.own(ownById(x.id), H, chk(), ST, undefined, at);
-    return P.build(x.name, H, chk(), ST, undefined, at);
+    return suggest(x.name, at);
+  }
+  /** "Add to today's workout": only for today, and only what is not in it yet. */
+  function extras(p) { return X.date !== iso() ? [] : (X.add || []).filter(function (id) { return !why(id) && P.fits(id, place()) && !p.items.some(function (i) { return i.id === id; }); }); }
+  /** The suggestion as a list that can be changed. Its order is the .k of every item in todayPlan(). */
+  function editList(p) {
+    return (p.edited ? MY.edits[p.name].filter(function (x) { return P.BY[x.id]; }) : p.items.map(function (i) { return i.mins ? { id: i.id, mins: i.mins } : { id: i.id }; }))
+      .concat(extras(p).map(function (id) { return { id: id }; })).map(function (x) { return Object.assign({}, x); });
+  }
+  /** Change the suggestion of today. fn changes the list. It stays like this the next time this workout comes. */
+  function editPlan(fn, text) {
+    var p = planOf(session()); if (p.kind || p.own) return;
+    var l = editList(p), old = MY.edits[p.name], add = X.add, me = who();
+    fn(l); if (!l.length) return;
+    MY.edits[p.name] = l; if (X.date === iso()) { X.add = []; write('extra', X); } saveMY();
+    if (text) undoToast(text, function () { if (who() !== me) return; if (old) MY.edits[p.name] = old; else delete MY.edits[p.name]; X.add = add; write('extra', X); saveMY(); });
+  }
+  function sugItem() { return todayPlan().items.filter(function (i) { return i.k === SH.i; })[0]; }
+  function sugStep(k, d) {
+    var i = sugItem(); if (!i) return;
+    // From "8-12" the first tap goes to 12 or 8, then one by one.
+    var m = sugLimits(P.BY[i.id])[k], r = String(i[k]).split('-'), v = Math.max(m[0], Math.min(m[1], r.length > 1 ? +r[d > 0 ? 1 : 0] : parseInt(r[0], 10) + d));
+    editPlan(function (l) { l[SH.i][k] = v; }); render(false);
+  }
+  /** What the steppers allow. With limits: not more than the plan, as everywhere. */
+  function sugLimits(e) {
+    var c = chk(), lim = c.limited || c.older, r = P.rhythm(H, c, ST), kind = e.kind === 'stretch';
+    return { sets: [1, lim && !kind ? r.sets : 10], reps: [lim ? 10 : 1, 30], rest: [lim ? r.rest : 0, 300], secs: [5, lim && !kind ? e.secs : 120], mins: [1, P.cardioMins(H, c).slice(-1)[0]], lim: lim && !kind && !e.mins };
   }
   function todayPlan() {
-    var p = planOf(session());
+    var p = planOf(session()), n;
+    if (!p.kind && !p.own && !p.edited) p.items.forEach(function (i, k) { i.k = k; });
+    if (!p.kind && !p.own) n = (p.all || p.items).length;
     if (X.date === iso() && p.items.length && !p.kind) {
+      var add = extras(p), whole = p.items;
       if (X.short) p.items = P.shorter(p.items, X.short);
-      (X.add || []).forEach(function (id) { if (!why(id) && P.fits(id, place()) && !p.items.some(function (i) { return i.id === id; })) p.items.push(P.item(id, H, chk(), ST)); });
+      (X.add || []).forEach(function (id) { if (why(id) || !P.fits(id, place()) || p.items.some(function (i) { return i.id === id; })) return; var i = whole.filter(function (y) { return y.id === id; })[0] || P.item(id, H, chk(), ST); if (n != null && i.k == null) i.k = n + add.indexOf(id); p.items.push(i); });
       p.mins = P.minutes(p.items);
     }
     return p;
@@ -1813,6 +1871,17 @@ h1,h2,p{margin:0}
     pause: function () { openSheet('pause', { to: P.plus(iso(), 13) }); return true; },
     pauseOk: function () { setPlan(P.pause(SCH, SH.to, iso()), 'Enjoy your break'); return true; },
     unpause: function () { setPlan(P.unpause(SCH, iso()), 'Welcome back'); return true; },
+    // Change the suggested workout
+    sug: function (a) { openSheet('sug', { i: +a }); return true; },
+    sugSwap: function () { openSheet('sugSwap', { i: SH.i }); return true; },
+    sugSwapTo: function (a) { if (why(a)) return true; var i = SH.i, e = P.BY[a]; editPlan(function (l) { l[i] = e.mins ? { id: a, mins: l[i].mins || e.mins } : { id: a }; }, 'Now ' + e.name); closeSheet(function () { render(false); }); return true; },
+    sugMove: function (a) { var l = todayPlan().items, to = l[l.map(function (i) { return i.k; }).indexOf(SH.i) + +a]; if (!to) return true; editPlan(function (x) { reorder(x, SH.i, to.k); }); SH.i = to.k; render(false); return true; },
+    sugRemove: function () { var i = SH.i, e = P.BY[sugItem().id]; if (todayPlan().items.length < 2) return true; editPlan(function (l) { l.splice(i, 1); }, e.name + ' removed'); closeSheet(function () { render(false); }); return true; },
+    sugHow: function (a) { return go('#tutorial-' + a); },
+    sugAdd: function () { openSheet('pick', { to: 'sug' }); return true; },
+    sugReset: function () { var n = planOf(session()).name, old = MY.edits[n], me = who(); if (!old) return; delete MY.edits[n]; saveMY(); undoToast('EasyFit’s suggestion is back', function () { if (who() !== me) return; MY.edits[n] = old; saveMY(); }); },
+    sgSets: function (a) { sugStep('sets', +a); return true; }, sgReps: function (a) { sugStep('reps', +a); return true; }, sgMins: function (a) { sugStep('mins', +a); return true; },
+    sgSecs: function (a) { sugStep('secs', 5 * a); return true; }, sgRest: function (a) { sugStep('rest', 15 * a); return true; },
     // My workouts
     ownNew: function () {
       if (MY.own.length >= P.OWN_MAX) return;
@@ -1824,6 +1893,14 @@ h1,h2,p{margin:0}
     pickEx: function (a) {
       if (why(a)) return true;
       if (SH.to === 'wk') { addToWk(a); closeSheet(function () { render(false); }); return true; }
+      if (SH.to === 'sug') {
+        var on = todayPlan().items, had = on.some(function (i) { return i.id === a; });
+        if (had && on.length < 2) return true;
+        editPlan(function (l) { if (!had && l.length >= P.OWN_ITEMS) return; for (var k = l.length - 1; k >= 0; k--) if (l[k].id === a) l.splice(k, 1); if (!had) l.push(P.BY[a].mins ? { id: a, mins: P.BY[a].mins } : { id: a }); });
+        // With "less time" a new exercise would not fit: show the whole workout again.
+        if (!had && X.short) { X.short = 0; write('extra', X); }
+        render(false); return true;
+      }
       var w = ownById(S.own), at = w.items.map(function (x) { return x.id; }).indexOf(a);
       if (at >= 0) w.items.splice(at, 1); else if (w.items.length < P.OWN_ITEMS) w.items.push(ownNewItem(a));
       saveMY(); render(false); return true;

@@ -708,6 +708,13 @@ globalThis.EasyPlan = (function () {
     }), items = all.filter(function (i) { return !i.no; });
     return { name: w.name, own: true, all: all, items: items, mins: minutes(items) };
   }
+  /** A suggested workout as the person changed it. list: [{ id, and only what they set themselves: sets, reps, rest, secs, mins }].
+   *  The rest still follows the plan, and today's rules decide again. k: the place in the list. */
+  function edited(name, list, h, c, st, now, place) {
+    var o = own({ name: name, items: list }, h, c, st, now, place), xs = list.filter(function (x) { return BY[x.id]; });
+    o.all.forEach(function (i, k) { i.k = k; if (!i.no && !xs[k].reps && !BY[i.id].secs && !i.mins) i.reps = item(i.id, h, c, st).reps; });
+    return { name: name, edited: true, all: o.all, items: o.items, mins: o.mins };
+  }
   /** Less time today: keep the warm-up and the first exercises, 3 at least. */
   function shorter(items, mins) {
     var warm = items.length && items[0].mins ? 1 : 0, out = items.slice();
@@ -987,6 +994,11 @@ globalThis.EasyPlan = (function () {
     function readOwn(w) {
       return { id: /^w\w{1,20}$/.test(w.id) ? w.id : bad(), name: must(text(40))(w.name), items: list(w.items, function (i) { return { id: must(one(Object.keys(BY)))(i.id), sets: num(1, 10, 2)(i.sets), reps: num(1, 30, 10)(i.reps), rest: num(0, 300, 60)(i.rest), secs: num(5, 120)(i.secs), mins: num(1, 60)(i.mins) }; }, OWN_ITEMS) };
     }
+    function readEdit(i) {
+      var x = { id: must(one(Object.keys(BY)))(i.id) }, lim = { sets: [1, 10], reps: [1, 30], rest: [0, 300], secs: [5, 120], mins: [1, 60] };
+      Object.keys(lim).forEach(function (k) { if (i[k] != null) x[k] = num(lim[k][0], lim[k][1])(i[k]); });
+      return x;
+    }
     function readSession(x) {
       var s = { k: must(one(['auto', 'easy', 'own', 'cardio', 'stretch']))(x.k), t: clock(x.t), at: one(['gym', 'home'])(x.at) };
       if (s.k === 'own') s.id = /^w\w{1,20}$/.test(x.id) ? x.id : bad();
@@ -1028,7 +1040,7 @@ globalThis.EasyPlan = (function () {
             return e;
           }, 1000)
         },
-        mine: !o.mine ? null : { at: one(['gym', 'home'])(o.mine.at) || 'gym', gear: o.mine.gear == null ? null : list(o.mine.gear, must(one(['band', 'dumbbell'])), 2), own: list(o.mine.own, readOwn, OWN_MAX) },
+        mine: !o.mine ? null : { at: one(['gym', 'home'])(o.mine.at) || 'gym', gear: o.mine.gear == null ? null : list(o.mine.gear, must(one(['band', 'dumbbell'])), 2), own: list(o.mine.own, readOwn, OWN_MAX), edits: map(o.mine.edits, Object.keys(ROUTINES), function (l) { return list(l, readEdit, OWN_ITEMS); }) },
         saved: map(o.saved, ids, function (v) { return v === true; }),
         schedule: !o.schedule ? null : o.schedule.week ? {
           week: Array.isArray(o.schedule.week) && o.schedule.week.length === 7 ? o.schedule.week.map(function (l) { return list(l, readSession, 2); }) : bad(),
@@ -1167,7 +1179,7 @@ globalThis.EasyPlan = (function () {
   return {
     AREAS: AREAS, MOVES: MOVES, STOPS: STOPS, EX: EX, BY: BY, routineNames: routineNames, missing: missing, check: check, blocked: blocked,
     gentle: gentle, safe: safe, fits: fits, strength: strength, nameAt: nameAt, STRETCH: STRETCH, NAMES: NAMES, cardio: cardio, cardioMins: cardioMins, stretch: stretch, stepKg: stepKg, capKg: capKg, item: item, build: build, minutes: minutes, swaps: swaps, bestDays: bestDays, rhythm: rhythm,
-    own: own, OWN_MAX: OWN_MAX, OWN_ITEMS: OWN_ITEMS, shorter: shorter, waiting: waiting, dayState: dayState, day: day, dateOf: dateOf, plus: plus, weekday: weekday,
+    own: own, edited: edited, OWN_MAX: OWN_MAX, OWN_ITEMS: OWN_ITEMS, shorter: shorter, waiting: waiting, dayState: dayState, day: day, dateOf: dateOf, plus: plus, weekday: weekday,
     schedule: schedule, dayPlan: dayPlan, doneOn: doneOn, setDay: setDay, moveTo: moveTo, copyDay: copyDay, listOn: listOn, clearWeek: clearWeek, setDays: setDays, dropOwn: dropOwn, pause: pause, unpause: unpause, pausedOn: pausedOn,
     clashes: clashes, newClash: newClash, nextFree: nextFree, weekTips: weekTips, missed: missed, moments: moments, calendar: calendar,
     tooMuch: tooMuch, adapt: adapt, needsPhysio: needsPhysio, streak: streak, badges: badges, readBackup: readBackup, join: join, healthTalk: healthTalk,
