@@ -12,7 +12,7 @@ On a computer it shows a phone in the middle of the page; on a phone it fills th
 1. Goal
 2. Check-up in 3 steps: body, bilan, health questions, then the result (what is left out, and why)
 3. Body (3D body, your numbers, muscle picker)
-4. Today (your workout, or why there is none today), with "Change" and "Or choose something else"
+4. Today (your workout, or why there is none today). Tap an exercise to change its sets, reps, rest or weight, swap it, move it or remove it. Your version of each suggested workout is kept for next time; "Back to EasyFit's suggestion" undoes it. "Options" moves, skips or shortens today
 5. Exercises (58: gym, home, cardio, stretching). Each has How to, My progress, History and "Start this exercise"
 6. My workouts (up to 20 of your own, with 15 exercises each)
 7. Cardio and Stretching (one big timer)
