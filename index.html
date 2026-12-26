@@ -1153,8 +1153,11 @@ h1,h2,p{margin:0}
     onExpire: function () { S = freshS(); loadMe(); L = freshL(); if (location.hash === '#login') render(true); else location.hash = '#login'; }
   });
   var AUTH = A.auth, say = EasyAccounts.say, MIN_PASSWORD = EasyAccounts.MIN_PASSWORD, SITE = 'https://easyfit-iota.vercel.app';
+  // Without a login, every new opening of the app starts on the login page. Only a reload keeps "without an account" (a phone may reload the page in the middle of a workout).
+  var STAY = 'easyfit-stay';
+  try { if (!AUTH.session && AUTH.localOnly && !sessionStorage.getItem(STAY)) AUTH.localOnly = false; } catch (e) { AUTH.localOnly = false; }
   function freshL() {
-    return { mode: AUTH.hadAccount || AUTH.expired ? 'have' : 'new', email: (AUTH.session && AUTH.session.email) || AUTH.lastEmail || '', password: '', show: false, busy: false,
+    return { mode: 'have', email: (AUTH.session && AUTH.session.email) || AUTH.lastEmail || '', password: '', show: false, busy: false,
       msg: AUTH.expired ? 'Please log in again. Your workouts are still on this phone.' : '', forgot: false, sent: false, code: '', newPw: '', codeOk: false, owner: false };
   }
   var L = freshL();
@@ -1485,7 +1488,7 @@ h1,h2,p{margin:0}
     var main = 'width:100%;height:56px;flex:none;font-size:18px;' + RED + 'box-shadow:0 10px 24px rgba(90,0,0,.3);' + (L.busy ? 'opacity:.75;' : '');
     var white = 'padding:18px 20px;border-radius:28px;background:rgba(255,255,255,.94);color:#0F1220;';
     var msg = '<p id="authMsg" role="status" style="' + (L.msg ? '' : 'display:none;') + 'padding:12px 16px;border-radius:22px;background:rgba(255,255,255,.92);font-size:15px;line-height:21px;font-weight:600;color:#0F1220;text-align:center">' + esc(L.msg) + '</p>';
-    var sub = L.forgot ? 'It happens to everyone. Let’s get you back in.' : L.mode === 'new' ? 'Make a free account to use your coach. Your body and health details stay on this phone.' : 'Welcome back. Log in to use your coach.';
+    var sub = L.forgot ? 'It happens to everyone. Let’s get you back in.' : L.mode === 'new' ? 'Make a free account to use your coach. Your body and health details stay on this phone.' : 'Log in to find your account and your coach.';
     var emailIn = '<label style="display:block"><span class="sr">Your email</span><input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="Your email" value="' + esc(L.email) + '" style="' + field + '"></label>';
     var body, stay = 'Continue without an account';
     if (A.state !== 'on') {
@@ -1902,7 +1905,7 @@ h1,h2,p{margin:0}
     forgot: function () { L.forgot = true; L.sent = false; L.msg = ''; },
     resend: function () { L.sent = false; L.msg = ''; },
     backToLogin: function () { L.forgot = false; L.msg = ''; },
-    skipLogin: function () { A.stayLocal(); S = freshS(); loadMe(); location.hash = firstPage(); return true; },
+    skipLogin: function () { A.stayLocal(); try { sessionStorage.setItem(STAY, '1'); } catch (e) {} S = freshS(); loadMe(); location.hash = firstPage(); return true; },
     tryAccounts: function () { A.state = 'unknown'; checkLogin(); },
     owner: function () { L.owner = !L.owner; },
     move: function (a) { if (!A.answer(a === 'yes')) { S.moveMsg = 'That didn’t work: this phone may be full. Nothing changed.'; return; } S = freshS(); loadMe(); syncPush(); location.hash = firstPage(); return true; },
