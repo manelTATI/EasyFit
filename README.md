@@ -118,7 +118,7 @@ server function.
 
 ## Accounts (Supabase, free)
 
-EasyFit opens on a login page: "I'm new" or "I have an account", "Forgot my password" and "Continue without an account".
+EasyFit opens on a login page: "I'm new" or "I have an account", "Forgot my password" and "Continue without an account". Without a login, it opens there every time; with a login, it opens on Today.
 The page first asks `/api/config` if accounts are switched on. If not, it shows no form, only "Continue on this phone".
 Change password and log out are on the Schedule screen.
 
