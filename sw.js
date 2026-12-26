@@ -1,7 +1,7 @@
 // EasyFit service worker. It keeps the whole app on the phone, so it opens fast and works offline,
 // and it opens the app when you tap a reminder.
 // VERSION is made from the files below. After any change to them run: npm run stamp (npm test checks it).
-const VERSION = 'ca80edb332';
+const VERSION = '8d55b250ae';
 const CACHE = 'easyfit-' + VERSION;
 // Pictures of the exercises: two for most of them, one for the others.
 const EX = ['chest-press', 'chest-fly', 'wall-push-up', 'lat-pulldown', 'seated-row', 'supported-row', 'band-row', 'shoulder-press', 'rear-fly', 'band-rotation', 'biceps-curl', 'triceps-pushdown', 'leg-press', 'leg-extension', 'leg-curl', 'hip-abduction', 'glute-bridge', 'clamshell', 'seated-calf', 'calf-raise', 'pallof-press', 'dead-bug', 'bird-dog', 'incline-push-up', 'knee-push-up', 'chair-squat', 'step-up', 'side-leg-lift', 'standing-leg-lift', 'band-pull-apart', 'db-floor-press', 'db-row', 'db-curl', 'db-side-raise', 'db-goblet-squat', 'jumping-jacks', 'rowing'];
@@ -9,6 +9,9 @@ const ONE = ['bike', 'walk', 'elliptical', 'wall-sit', 'plank', 'march', 'run', 
 const FILES = ['./', 'plan.js', 'timer.js', 'accounts.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
   'img/body-front.webp', 'img/body-front-chest.webp', 'img/body-back-cut.webp']
   .concat(ONE.map((id) => 'img/ex/' + id + '-start.webp'), EX.flatMap((id) => ['img/ex/' + id + '-start.webp', 'img/ex/' + id + '-finish.webp']));
+
+// The 3D person: 0.8 MB. The page asks for it when the app itself is ready (see the message below), so a slow connection does not wait for it.
+const LATER = ['body3d.js', 'moves.js', 'coach3d.js', 'vendor/three-easyfit.js', 'vendor/person.bin'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,6 +26,10 @@ self.addEventListener('activate', (event) => {
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('easyfit-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
+});
+self.addEventListener('message', (event) => {
+  if (event.data !== 'later') return;
+  event.waitUntil(caches.open(CACHE).then(async (c) => { for (const f of LATER) if (!(await c.match(f))) await c.add(new Request(f, { cache: 'reload' })); }).catch(() => {}));
 });
 // Saved files first, then the network. The login and the coach (api/) always use the network.
 self.addEventListener('fetch', (event) => {

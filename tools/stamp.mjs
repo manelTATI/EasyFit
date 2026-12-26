@@ -11,11 +11,11 @@ const LINE = /const VERSION = '[^']*';/;
 /** The files sw.js keeps on the phone. */
 export function files() {
   const src = text('sw.js');
-  return new Function(src.slice(src.indexOf('const EX ='), src.indexOf("self.addEventListener('install'")) + 'return FILES;')();
+  return new Function(src.slice(src.indexOf('const EX ='), src.indexOf("self.addEventListener('install'")) + 'return FILES.concat(LATER);')();
 }
 export function fingerprint() {
   const h = createHash('sha256').update(text('sw.js').replace(LINE, ''));
-  for (const f of files()) h.update(f).update(/\.(webp|png)$/.test(f) ? readFileSync(new URL(f, root)) : text(f === './' ? 'index.html' : f));
+  for (const f of files()) h.update(f).update(/\.(webp|png|bin)$/.test(f) ? readFileSync(new URL(f, root)) : text(f === './' ? 'index.html' : f));
   return h.digest('hex').slice(0, 10);
 }
 export const stamped = () => text('sw.js').match(/const VERSION = '([^']*)'/)[1];

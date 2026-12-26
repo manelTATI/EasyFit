@@ -1,0 +1,18 @@
+<!DOCTYPE html><meta charset="utf-8"><title>All movements</title>
+<!-- Not part of the app: every exercise at the start, the middle and the finish. Start a small web server in the project folder and open tests/look/all.html
+     ?ids=leg-press,plank  ?turn=90 (degrees around)  ?right=1  ?u=0,0.5,1 -->
+<base href="../../"><style>body{margin:0;background:#DAF1FC;font:600 15px system-ui;color:#0F1220}#all{display:flex;flex-wrap:wrap;gap:4px}figure{margin:0;width:630px;position:relative;background:#DAF1FC;outline:1px solid #b9d6ea}figcaption{position:absolute;left:8px;top:4px}img{display:inline-block;width:210px;height:210px}#v{position:fixed;left:0;top:0;width:210px;height:210px;opacity:0;pointer-events:none}</style>
+<div id="all"></div><div id="v"></div>
+<script src="plan.js"></script><script src="body3d.js"></script><script src="moves.js"></script><script src="coach3d.js"></script>
+<script>
+  var q = new URLSearchParams(location.search), C = EasyCoach3D, ids = q.get('ids') ? q.get('ids').split(',') : EasyPlan.EX.map(function (e) { return e.id; }), us = (q.get('u') || '0,0.5,1').split(',').map(Number);
+  C.load().then(function () {
+    var v = document.getElementById('v'); C.mount(v, function () { return null; });
+    ids.forEach(function (id) {
+      var f = document.createElement('figure'), t = document.createElement('figcaption'); t.textContent = id; f.appendChild(t);
+      (EasyMoves.ALL[id].loop && !q.get('u') ? [0.05, 0.3, 0.7] : us).forEach(function (u) { C.still(id, u, !!q.get('right'), +q.get('turn') || 0); var i = new Image(); i.src = C.view.r.domElement.toDataURL(); f.appendChild(i); });
+      document.getElementById('all').appendChild(f);
+    });
+    document.title = 'ready';
+  });
+</script>
