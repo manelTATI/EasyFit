@@ -1,7 +1,7 @@
 // EasyFit service worker. It keeps the whole app on the phone, so it opens fast and works offline,
 // and it opens the app when you tap a reminder.
 // VERSION is made from the files below. After any change to them run: npm run stamp (npm test checks it).
-const VERSION = '3f7dbf3ea1';
+const VERSION = '43a1415c40';
 const CACHE = 'easyfit-' + VERSION;
 // Pictures of the exercises: two for most of them, one for the others.
 const EX = ['chest-press', 'chest-fly', 'wall-push-up', 'lat-pulldown', 'seated-row', 'supported-row', 'band-row', 'shoulder-press', 'rear-fly', 'band-rotation', 'biceps-curl', 'triceps-pushdown', 'leg-press', 'leg-extension', 'leg-curl', 'hip-abduction', 'glute-bridge', 'clamshell', 'seated-calf', 'calf-raise', 'pallof-press', 'dead-bug', 'bird-dog', 'incline-push-up', 'knee-push-up', 'chair-squat', 'step-up', 'side-leg-lift', 'standing-leg-lift', 'band-pull-apart', 'db-floor-press', 'db-row', 'db-curl', 'db-side-raise', 'db-goblet-squat', 'jumping-jacks', 'rowing'];

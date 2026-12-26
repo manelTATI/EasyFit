@@ -5,6 +5,7 @@ surgery or chronic pain. EasyFit leaves out the exercises that could be too much
 adapts it with your pain ratings. An AI coach answers questions about training.
 
 Open `index.html` in a browser. There is no build step.
+Blue is the main button; red is only for removing and for "It hurts".
 On a computer it shows a phone in the middle of the page; on a phone it fills the screen.
 
 ## Screens
