@@ -78,10 +78,11 @@ h1,h2,p{margin:0}
 <body>
 <div id="safe"></div><div id="stage"><main id="phone"><div id="view" aria-live="polite"></div><div id="panel"></div><div id="toast" role="status"></div></main></div>
 <script src="plan.js"></script>
+<script src="timer.js"></script>
 <script src="accounts.js"></script>
 <script>
 (function () {
-  var P = window.EasyPlan;
+  var P = window.EasyPlan, T = window.EasyTimer;
   var IMG = 'img/';
   var GL = 'background:rgba(255,255,255,.66);border:0;backdrop-filter:blur(28px) saturate(190%);-webkit-backdrop-filter:blur(28px) saturate(190%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.9),inset 0 1px 1px #FFFFFF,0 6px 22px rgba(15,18,32,.1);';
   var GD = 'background:rgba(10,32,130,.36);border:0;backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);box-shadow:inset 0 0 0 .5px rgba(255,255,255,.4),inset 0 1px 1px rgba(255,255,255,.45);';
@@ -201,7 +202,7 @@ h1,h2,p{margin:0}
       else {
         var any = !/^(Upper|Full|Lower) body [AB]$/.test(p.name), lower = /^Lower/.test(p.name) || any, leg = p.items.filter(function (i) { var e = P.BY[i.id]; return any ? p.kind || P.strength(e) : e.group === 'Legs'; })[0] || p.items[0];
         var img = lower ? (leg ? '<img src="' + pic(leg.id) + '" alt="" style="position:absolute;right:14px;top:70px;width:138px;height:138px;border-radius:26px;object-fit:cover">' : '') : '<img src="' + IMG + 'body-front-chest.webp" alt="" style="position:absolute;left:158px;top:22px;width:226px;height:592px;filter:drop-shadow(0 0 14px rgba(255,255,255,.35))">';
-        var running = WK && WK.date === iso();
+        var running = !!WK;
         hero = heroCard(esc(p.kind === 'cardio' ? P.BY[p.items[0].id].name : p.name), para((p.kind === 'cardio' ? 'Easy pace' : p.items.length + (p.kind ? ' stretches' : p.items.length === 1 ? ' exercise' : ' exercises')) + '<br>about ' + p.mins + ' min' + (p.all && p.all.length > p.items.length ? '<br>' + (p.all.length - p.items.length) + ' left out today' : '')) + '<p style="margin-top:8px;font-size:15px;line-height:20px;font-weight:600;color:rgba(255,255,255,.94)">' + (t.pick ? 'Your pick for today' : t.none ? '' : t.today ? '<span id="soon">' + soon() + '</span>' : DAY_SHORT[P.weekday(t.date)] + ', ' + fmtT(t.t)) + '</p>' + (c.status === 'adapted' ? para('<a href="#result">Adapted to your check-up</a>') : ''),
           '<button type="button" data-act="startWk" class="tap" style="position:relative;width:100%;height:58px;flex:none;gap:10px;font-size:19px;' + RED + '"><svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"></path></svg>' + (running ? 'Go on' : t.today ? 'Start' : 'Start today') + '</button>', (img || '<span></span>') + (running ? '' : '<button type="button" data-act="change" class="tap" style="position:absolute;right:14px;top:14px;z-index:2;height:44px;padding:0 18px;border-radius:999px;font-size:16px;font-weight:700;color:#FFFFFF;' + GD + '">Options</button>'));
         list = !p.kind && !p.own && !running ? sugList(p) : '<h2 style="margin:22px 20px 0;font-size:21px;line-height:25px;font-weight:700">Your exercises</h2>' + (p.own && !running ? '<div style="margin:10px 14px 0">' + whiteBtn('go', 'Change my workout', '#mine-' + t.id) + '</div>' : '') + '<div class="noscroll" style="margin-top:14px;display:flex;gap:12px;overflow-x:auto;padding:0 20px">' + p.items.map(function (i) {
@@ -430,50 +431,29 @@ h1,h2,p{margin:0}
 
   /** Cardio and stretching: one big timer. */
   function playText(w) {
-    var t = w.tm, it = w.items[w.i];
-    if (t.k === 'pause') return 'Paused. Take your time.';
-    if (w.kind === 'cardio') { var left = t.end - Date.now(); return left > t.len - 60000 ? 'Start slowly for the first minute.' : left < 60000 ? 'Last minute: slow down now.' : 'Stay at a pace where you can still talk.'; }
-    if (t.k === 'ready') return w.side ? 'Now change side.' : 'Get ready.';
+    var t = w.tm, it = w.items[w.i], ms = t && T.ran(t, Date.now());
+    if (t && t.p) return 'Paused. Take your time.';
+    if (t && t.k === 'ready') return w.side ? 'Now change side.' : 'Get ready.';
+    if (w.kind === 'cardio') return !t ? 'Easy pace' : ms < 60000 ? 'Start slowly for the first minute.' : t.len - ms < 60000 ? 'Last minute: slow down now.' : 'Stay at a pace where you can still talk.';
     return (it.sides === 2 ? (w.side ? 'Right side. ' : 'Left side. ') : '') + 'A light pull, never pain. Do not bounce.';
   }
   function player(w) {
-    var it = w.items[w.i], e = P.BY[it.id], t = w.tm, st = w.kind === 'stretch', nx = w.items[w.i + 1], stopped = t.k === 'pause';
-    var btn = function (act, label, txt, big) { return '<button type="button" data-act="' + act + '" aria-label="' + label + '" class="tap" style="flex:' + (big ? 2 : 1) + ';height:60px;font-size:18px;' + (big ? RED : 'border:0;border-radius:999px;font-weight:700;color:#FFFFFF;background:#3A3E4C') + '">' + txt + '</button>'; };
+    var it = w.items[w.i], e = P.BY[it.id], st = w.kind === 'stretch', nx = w.items[w.i + 1], v = T.view(w, Date.now(), nameOf), l = v.btns.slice();
+    if (st) { if (l.indexOf('endSet') < 0) l.push('playNext'); l.unshift('playBack'); }
     return '<div style="flex:none"><h1 style="padding:0 6px;font-size:28px;line-height:34px;font-weight:700;letter-spacing:-.02em;text-align:center">' + e.name + '</h1><p id="phase" style="margin:4px 6px 0;min-height:44px;font-size:17px;line-height:22px;text-align:center;color:#1B2033">' + playText(w) + '</p>' +
-      '<div style="margin-top:10px;padding:16px;border-radius:42px;background:#12141C;color:#FFFFFF;box-shadow:0 14px 34px rgba(15,18,32,.3)"><div style="display:flex;align-items:center;justify-content:center;gap:18px"><svg width="104" height="104" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="40" fill="none" stroke="#3A3E4C" stroke-width="8"></circle><circle id="ring" class="ring" cx="46" cy="46" r="40" fill="none" stroke="#FFC21A" stroke-width="8" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="' + ringOffset() + '" transform="rotate(-90 46 46)"></circle></svg>' +
-      '<div><div id="clock" role="timer" aria-live="off" style="font-size:56px;line-height:60px;font-weight:800;letter-spacing:-.02em">' + clock() + '</div><div style="font-size:15px;line-height:20px;font-weight:700">' + (st ? (w.i + 1) + ' of ' + w.items.length + (nx ? ', next: ' + P.BY[nx.id].name.toLowerCase() : ', the last one') : it.mins + ' minutes') + '</div></div></div>' +
-      '<div style="margin-top:14px;display:flex;gap:8px">' + (st ? btn('playBack', 'Go back', 'Back') : btn('playEnd', 'Finish now', 'Finish')) + btn('playPause', stopped ? 'Go on' : 'Pause', stopped ? 'Go on' : 'Pause', true) + (st ? btn('playNext', 'Next stretch', 'Skip') : '') + '</div></div></div>';
+      '<div style="margin-top:10px;padding:16px;border-radius:42px;background:#12141C;color:#FFFFFF;box-shadow:0 14px 34px rgba(15,18,32,.3)"><div style="display:flex;align-items:center;justify-content:center;gap:18px">' + ringSvg(104, v.part) +
+      '<div><div id="clock" role="timer" aria-live="off" style="font-size:' + (v.big.length > 5 ? 44 : 56) + 'px;line-height:60px;font-weight:800;letter-spacing:-.02em">' + v.big + '</div><div style="font-size:15px;line-height:20px;font-weight:700">' + (st ? (w.i + 1) + ' of ' + w.items.length + (nx ? ', next: ' + P.BY[nx.id].name.toLowerCase() : ', the last one') : it.mins + ' minutes') + '</div></div></div>' +
+      '<div style="margin-top:14px;display:flex;gap:8px">' + l.map(function (b) { return timerBtn(b, 60, b === 'goSet' || b === 'pause' || b === 'goOn' || b === 'cancel'); }).join('') + '</div></div></div>';
   }
-  function setLen(it) { return it.mins ? it.mins * 60000 : it.secs ? it.secs * (it.sides || 1) * 1000 : 0; }
-  function startTimer(k, ms) { var n = Date.now(); WK.tm = { k: k, at: n, end: n + ms, len: ms }; }
-  function pausePlay() { var t = WK.tm; if (t && t.k !== 'pause') WK.tm = { k: 'pause', was: t.k, left: Math.max(0, t.end - Date.now()), len: t.len }; }
-  /** The next side, the next time, or the next stretch. done: this one is finished. True when the session is over. */
-  function playOn(done) {
-    var it = WK.items[WK.i];
-    if (done && it.sides === 2 && !WK.side) WK.side = 1;
-    else {
-      if (done) it.rows[nextRow(it)].d = true;
-      WK.side = 0;
-      if (!done || nextRow(it) < 0) { if (WK.i >= WK.items.length - 1) return true; WK.i++; }
-    }
-    startTimer('ready', 5000);
-    return false;
+  function nameOf(id) { return P.BY[id].name; }
+  var TB = { goSet: ['Start'], cancel: ['Cancel'], pause: ['Pause'], goOn: ['Go on'], endSet: ['Done'], add30: ['+30', 'Add 30 seconds'], skip: ['Skip', 'Skip the rest'], nextEx: ['Next', 'Next exercise'], finishWk: ['Finish', 'Finish workout'], playBack: ['Back', 'Go back'], playNext: ['Skip', 'Next stretch'] };
+  /** A button on the timer. The most important one is white or blue, the others are gray. */
+  function timerBtn(b, h, wide) {
+    var main = b === 'goSet' || b === 'goOn', white = b === 'endSet' || b === 'nextEx' || b === 'finishWk' || b === 'skip';
+    return '<button type="button" data-act="' + b + '"' + (TB[b][1] ? ' aria-label="' + TB[b][1] + '"' : '') + ' class="tap" style="flex:' + (wide ? 2 : 1) + ' 1 0;min-width:0;height:' + h + 'px;padding:0 4px;font-size:17px;' + (main ? RED : 'border:0;border-radius:999px;font-weight:700;' + (white ? 'color:#0F1220;background:#FFFFFF' : 'color:#FFFFFF;background:#3A3E4C')) + '">' + TB[b][0] + '</button>';
   }
-  function tickPlay() {
-    var t = WK.tm, n = Date.now(), it = WK.items[WK.i];
-    if (!t || t.k === 'pause' || WK.hurt) return;
-    if (n >= t.end) {
-      var late = n - t.end > 15000;
-      if (WK.kind === 'cardio') { it.rows[0].d = true; if (!late) beep(); endWorkout(t.end); return; }
-      if (t.k === 'ready') startTimer('run', it.secs * 1000);
-      else { if (!late) beep(true); if (playOn(true)) { endWorkout(t.end); return; } }
-      if (late) pausePlay(); // the phone was locked: wait for the person
-      saveWK(); if (current === 'workout') render(false);
-      return;
-    }
-    if (current !== 'workout') return;
-    setText('clock', clock()); setText('phase', playText(WK));
-    document.getElementById('ring').setAttribute('stroke-dashoffset', ringOffset());
+  function ringSvg(px, part) {
+    return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="41" fill="none" stroke="#3A3E4C" stroke-width="7"></circle><circle id="ring" class="ring" cx="46" cy="46" r="41" fill="none" stroke="#FFC21A" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + RING + '" stroke-dashoffset="' + ringOffset(part) + '" transform="rotate(-90 46 46)"></circle></svg>';
   }
   function setText(id, t) { var el = document.getElementById(id); if (el && el.textContent !== t) el.textContent = t; }
 
@@ -517,7 +497,7 @@ h1,h2,p{margin:0}
   };
 
   // ---- My weights. Every change goes through P.setKg, so the limits always win. ----
-  function liveWk() { return WK && WK.date === iso() && !WK.finish ? WK : null; }
+  function liveWk() { return WK && !WK.finish ? WK : null; }
   function kgNow(id) { return P.item(id, H, chk(), ST).kg; }
   /** Save my weight. Sets that are not done yet in a workout in progress change too. */
   function saveKg(id, v) {
@@ -598,7 +578,7 @@ h1,h2,p{margin:0}
     };
     var body = e.group === 'Back' ? 'body-back-cut.webp' : e.group === 'Chest' ? 'body-front-chest.webp' : '';
     var plan = todayState() === 'plan' ? todayPlan() : null, inPlan = plan && plan.items.some(function (i) { return i.id === e.id; });
-    var mine = plan && !no ? P.item(e.id, H, chk(), ST) : null, inWk = WK && WK.date === iso() && !WK.finish;
+    var mine = plan && !no ? P.item(e.id, H, chk(), ST) : null, inWk = liveWk();
     var one1 = !no && !inWk && !closed() ? redBtn('startOne', 'Start this exercise', e.id) : '', canAdd = inWk && !WK.kind && !no && P.fits(e.id, place()) && !WK.items.some(function (i) { return i.id === e.id; });
     var foot = no ? '<section style="flex:none;padding:20px;border-radius:26px;background:#FFE8A3"><h2 style="font-size:17px;line-height:21px;font-weight:700">Not for you right now</h2><p style="margin-top:4px;font-size:17px;line-height:23px">' + esc(no) + '.</p></section>'
       : inWk ? redLink('#workout', 'Back to my workout') + (canAdd ? whiteBtn('wkAddHere', 'Add to my workout', e.id) : '')
@@ -621,66 +601,95 @@ h1,h2,p{margin:0}
       '<p style="text-align:center;font-size:14px;line-height:20px;color:#4A5270"><a href="https://repdb.co" target="_blank" rel="noopener">Exercise data by RepDB (repdb.co)</a></p></div></div></div>';
   };
 
-  // One timer at a time, kept as clock times in WK.tm, so it stays right when the phone was locked:
-  // a set being done ({ k: 'set', at }), minutes to do ({ k: 'set', at, end }) or a rest ({ k: 'rest', at, end }).
-  function mmss(ms) { var t = Math.max(0, Math.round(ms / 1000)), m = Math.floor(t / 60), s = t % 60; return m + ':' + (s < 10 ? '0' : '') + s; }
-  function clock() { var t = WK.tm, n = Date.now(); if (t.k === 'pause') return mmss(Math.ceil(t.left / 1000) * 1000); return mmss(t.end ? Math.ceil((t.end - n) / 1000) * 1000 : Math.floor((n - t.at) / 1000) * 1000); }
-  function ringOffset() { var t = WK && WK.tm, n = Date.now(); return (251.3 * (1 - (!t ? 1 : t.k === 'pause' ? t.left / t.len : t.end ? Math.max(0, (t.end - n) / (t.end - t.at)) : ((n - t.at) / 60000) % 1))).toFixed(1); }
-  function times(it) { return 'This exercise ' + mmss(it.t0 ? (it.t1 || Date.now()) - it.t0 : 0); }
-  function wkTime() { return mmss(WK.t0 ? Date.now() - WK.t0 : 0); }
+  // All times come from timer.js: the clock, the ring, the picture and what is saved.
+  var RING = 257.6;
+  function ringOffset(part) { return (RING * (1 - Math.max(0, Math.min(1, part)))).toFixed(1); }
+  function times() { var n = T.whole(WK, Date.now()), ms = T.exTime(WK, n); return ms >= 1000 ? 'This exercise ' + T.fmt(ms / 1000) : ''; }
+  function wkTime() { return T.fmt(T.total(WK, T.whole(WK, Date.now())) / 1000); }
   /** One line under the name: what comes next, or my settings and what I did last time. */
   function hint(it, all) {
     var nx = WK.items[WK.i + 1];
     return all && nx ? 'Next: ' + P.BY[nx.id].name : (ST.notes[it.id] || '').trim();
   }
-  function setDone(i) {
-    var it = WK.items[WK.i], n = Date.now(), all;
-    it.rows[i].d = true; it.t0 = it.t0 || n; all = nextRow(it) < 0;
-    if (all) it.t1 = n;
-    WK.tm = it.rest && !(all && WK.i === WK.items.length - 1) ? { k: 'rest', at: n, end: n + it.rest * 1000 } : null;
-  }
-  function stopSet() { if (WK.tm && WK.tm.k === 'set') WK.tm = null; }
   var AC = null;
   /** Phones only allow sound after a tap, so this runs on the workout buttons. */
   function wakeSound() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state !== 'running') AC.resume(); } catch (e) {} }
+  /** One soft tick for 3, 2 and 1. */
+  function tock(t, n) {
+    var s = T.secs(t, n), key = t.at + '.' + s; if (s > 3 || s < 1 || tock.was === key) return;
+    tock.was = key; tone(540, .08, .09);
+  }
+  function tone(hz, vol, len) {
+    if (!AC || AC.state !== 'running') return;
+    var o = AC.createOscillator(), g = AC.createGain(), at = AC.currentTime; o.frequency.value = hz; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(.001, at + len); o.connect(g); g.connect(AC.destination); o.start(at); o.stop(at + len);
+  }
   function beep(soft) {
     try { if (navigator.vibrate) navigator.vibrate(soft ? 120 : [200, 100, 200]); } catch (e) {}
     if (!AC || AC.state !== 'running') return;
-    if (soft) { var so = AC.createOscillator(), sg = AC.createGain(), st = AC.currentTime; so.frequency.value = 660; sg.gain.setValueAtTime(.12, st); sg.gain.exponentialRampToValueAtTime(.001, st + .5); so.connect(sg); sg.connect(AC.destination); so.start(st); so.stop(st + .5); return; }
+    if (soft) return tone(660, .12, .5);
     [0, .22, .44].forEach(function (d, i) { var o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + d; o.frequency.value = i === 2 ? 1175 : 880; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + .2); });
   }
   var LOCK = null;
-  /** Keep the screen on during the workout, on phones that allow it. */
+  /** Keep the screen on during the workout. If the phone refuses, say it once. */
   function keepAwake() {
-    if (!navigator.wakeLock) return;
+    if (!navigator.wakeLock) { noLock(); return; }
     var want = current === 'workout' && document.visibilityState === 'visible';
-    if (want && !LOCK) { LOCK = navigator.wakeLock.request('screen'); LOCK.then(function (l) { l.addEventListener('release', function () { LOCK = null; }); }, function () { LOCK = null; }); }
+    if (want && !LOCK) { LOCK = navigator.wakeLock.request('screen'); LOCK.then(function (l) { l.addEventListener('release', function () { LOCK = null; }); }, function () { LOCK = null; noLock(); }); }
     else if (!want && LOCK) LOCK.then(function (l) { l.release(); }, function () {});
   }
+  /** The app goes out of sight: remember when. Not when the workout was thrown away in another tab. */
+  function wkAway() {
+    try { if (!localStorage.getItem(ukey('workout'))) return; } catch (e) {}
+    tick(); if (liveWk() && !WK.ask) { WK.seen = Date.now(); saveWK(); }
+  }
+  function noLock() {
+    if (current !== 'workout' || document.hidden || !WK || !WK.tm) return;
+    try { if (localStorage.getItem('easyfit-screen-on')) return; localStorage.setItem('easyfit-screen-on', '1'); } catch (e) { return; }
+    undoToast('Keep your screen on to hear the timer.');
+  }
+  /** Bring the workout to this moment: what ended, the sounds, and the numbers on the page. */
   function tick() {
     var el = document.getElementById('soon'); if (el) el.textContent = soon();
-    if (!WK || WK.finish || WK.date !== iso()) return;
-    if (WK.kind) return tickPlay();
-    var t = WK.tm, n = Date.now(), it = WK.items[WK.i];
-    if (t && t.end && n >= t.end) {
-      if (t.k === 'set') { setDone(nextRow(it)); if (it.t1) it.t1 = t.end; } else WK.tm = null;
-      saveWK(); if (n - t.end < 5000) beep();
-      if (current === 'workout') render(false);
-      return;
-    }
-    if (current !== 'workout' || WK.hurt) return;
-    document.getElementById('times').textContent = times(it); document.getElementById('wkT').textContent = wkTime();
-    if (!t) return;
-    document.getElementById('clock').textContent = clock();
-    document.getElementById('ring').setAttribute('stroke-dashoffset', ringOffset());
+    if (!liveWk()) return;
+    var n = Date.now(), on = !document.hidden, stop = WK.tm && WK.tm.p, list, over;
+    if (T.forgotten(WK, n)) WK.ask = true;
+    if (WK.ask) { if (on && !needsLogin()) askForgot(); return; }
+    list = T.step(WK, n, on);
+    list.forEach(function (x) { if (x.k === 'over') over = x.at; else if (x.k !== 'ready' && n - x.at < 5000) beep(WK.kind === 'stretch'); });
+    if (over) { endWorkout(over); return; }
+    if (list.length || (WK.tm && WK.tm.p) !== stop) { saveWK(); if (current === 'workout') render(false); }
+    else if (on && n - (tick.saved || 0) > 10000) saveWK();
+    if (!WK || current !== 'workout' || WK.hurt || !on) return;
+    paintTime(n);
+  }
+  function paintTime(n) {
+    var it = WK.items[WK.i], t = WK.tm, v = T.view(WK, n, nameOf), im, src;
+    setText('clock', v.big); setText('times', times()); setText('wkT', wkTime()); if (WK.kind) setText('phase', playText(WK));
+    var ring = document.getElementById('ring'); if (ring) ring.setAttribute('stroke-dashoffset', ringOffset(v.part));
+    if (t && t.k === 'ready') tock(t, T.whole(WK, n));
     // During a set, the picture shows the movement at a slow, safe speed.
-    if (t.k === 'set' && !P.BY[it.id].one && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      var src = pic(it.id, Math.floor((n - t.at) / 2000) % 2 === 1), im = document.getElementById('demo');
+    if (t && t.k === 'set' && !t.p && !P.BY[it.id].one && !matchMedia('(prefers-reduced-motion: reduce)').matches && (im = document.getElementById('demo'))) {
+      src = pic(it.id, Math.floor(T.ran(t, n) / 2000) % 2 === 1);
       if (im.getAttribute('src') !== src) im.src = src;
     }
   }
+  /** The next look at the clock: exactly when a number changes. */
+  function loop() { clearTimeout(loop.t); tick(); aim(); }
+  function aim() { clearTimeout(loop.t); loop.t = setTimeout(loop, liveWk() && !WK.ask ? Math.min(1000, T.wait(WK, Date.now())) + 4 : 1000); }
+  /** A workout that nobody touched for more than 6 hours. */
+  function askForgot() {
+    if (!wkAll().some(began) && !WK.items.some(function (i) { return i.tm; }) && !(WK.tm && WK.tm.k === 'set')) { WK = null; saveWK(); render(false); return; }
+    if (SH) return;
+    if (askForgot.open) { askForgot.open = false; goOnOld(); return; } // closed without an answer: it stays
+    askForgot.open = true; openSheet('forgotten');
+  }
+  function goOnOld() { delete WK.ask; T.step(WK, Date.now(), true); saveWK(); render(false); }
+  sheets.forgotten = function () {
+    var n = WK ? wkSets() : 0;
+    return { title: 'Save this workout?', body: '<p style="padding:0 6px;font-size:17px;line-height:24px">You started ' + esc(WK ? WK.name : '') + (WK && WK.date !== iso() ? ' on ' + P.dateOf(WK.date).toLocaleDateString('en-US', { weekday: 'long' }) : ' today') + ' and did not finish it. ' + (n ? 'You did ' + n + (n === 1 ? ' set.' : ' sets.') : '') + '</p>' + redBtn('oldSave', 'Save what I did') + whiteBtn('oldGo', 'Go on with it') + '<button type="button" data-act="discardOk" class="tap" style="min-height:48px;border:0;background:none;font-size:17px;font-weight:700;color:#B31B10">Throw it away</button>' };
+  };
   screens.workout = function () {
-    var w = workout(), it = w.items[w.i], e = P.BY[it.id], cur = nextRow(it), last = w.i === w.items.length - 1, all = cur < 0, tm = w.tm, nW = 0, nS = 0;
+    var w = workout(), it = w.items[w.i], e = P.BY[it.id], cur = nextRow(it), all = cur < 0, nW = 0, nS = 0;
     var cell = function (i, k, v, label, width) { return '<label style="flex:none;display:block"><span class="sr">' + label + '</span><input data-row="' + i + '.' + k + '" type="text" inputmode="' + (k === 'kg' ? 'decimal' : 'numeric') + '" enterkeyhint="done" autocomplete="off" maxlength="5" value="' + (v ? num(v) : '') + '" placeholder="–" style="display:block;width:' + width + 'px;height:44px;padding:0 2px;border:0;border-radius:16px;background:rgba(36,86,230,.09);font:inherit;font-size:18px;font-weight:700;text-align:center;color:#0F1220"></label>'; };
     var rows = it.rows.map(function (r, i) {
       var on = i === cur, k = r.w ? nW++ : nS++, l = P.lastSet(it.id, k, r.w, ST.log), name = r.w ? 'Warm-up ' + (k + 1) : 'Set ' + (k + 1), unit = it.secs ? ' s' : '';
@@ -689,7 +698,7 @@ h1,h2,p{margin:0}
         (it.mins ? '<b style="width:44px;text-align:center;font-size:17px">' + (k + 1) + '</b>' : '<button type="button" data-act="warm" data-arg="' + i + '" aria-label="' + name + '. ' + (r.w ? 'Make it a normal set' : 'Make it a warm-up') + '" class="tap" style="width:44px;height:44px;flex:none;border:0;border-radius:50%;background:none;font-size:17px;font-weight:800;color:' + (r.w ? '#8A5600' : '#0F1220') + '">' + (r.w ? 'W' : k + 1) + '</button>') +
         '<span class="tn" style="flex:1;min-width:0;font-size:14px;line-height:18px;color:#565C6E;white-space:nowrap">' + was + '</span>' +
         (e.kg ? cell(i, 'kg', r.kg, name + ', kg', 68) : '<span style="width:68px;flex:none;text-align:center;font-size:15px;color:#565C6E">' + (e.kind === 'band' ? 'Band' : '–') + '</span>') +
-        (it.mins ? '<b style="width:62px;flex:none;text-align:center;font-size:17px">' + it.mins + '</b>' : cell(i, 'reps', r.reps, name + (it.secs ? ', seconds' : ', reps'), 62)) +
+        (it.mins ? '<b style="width:62px;flex:none;text-align:center;font-size:17px">' + (r.s ? Math.max(1, Math.round(r.s / 60)) : it.mins) + '</b>' : cell(i, 'reps', r.reps, name + (it.secs ? ', seconds' : ', reps'), 62)) +
         '<button type="button" data-act="set" data-arg="' + i + '" aria-pressed="' + r.d + '" aria-label="' + name + (r.d ? ' done' : ' not done') + '" class="tap" style="width:44px;height:44px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:' + (r.d ? '#1C7C43' : '#FFFFFF') + ';border:2px solid ' + (r.d ? '#1C7C43' : (on ? '#2456E6' : '#8A93AE')) + '">' + icon('M5 12.5l4.5 4.5L19 7.5', r.d ? '#FFFFFF' : 'transparent', 21, 2.6) + '</button></div>';
     }).join('');
     var th = function (t, s) { return '<span style="' + s + '">' + t + '</span>'; }, head = '<div aria-hidden="true" style="margin-top:8px;padding:0 4px 4px;display:flex;gap:6px;font-size:13px;line-height:17px;font-weight:600;color:#565C6E">' + th('Set', 'width:44px;text-align:center') + th('Last time', 'flex:1') + th(e.two ? 'kg each' : 'kg', 'width:68px;text-align:center') + th(it.mins ? 'Min' : it.secs ? 'Seconds' : 'Reps', 'width:62px;text-align:center') + th('Done', 'width:44px;text-align:center') + '</div>';
@@ -704,20 +713,17 @@ h1,h2,p{margin:0}
         redBtn('hurtSkip', 'Skip it') + (alt ? whiteBtn('hurtSwap', 'Do ' + P.BY[alt].name.toLowerCase() + ' instead', alt) : '') + whiteBtn('hurtEnd', 'End my workout') + '<button type="button" data-act="hurtNo" class="tap" style="min-height:44px;border:0;background:none;font-size:16px;font-weight:600;text-decoration:underline">I tapped this by mistake</button></section>';
     } else if (w.kind) main = player(w);
     else {
-      main = '<div class="demo"><img id="demo" data-key="' + it.id + '" src="' + pic(it.id, S.pose === 'finish') + '" alt="' + e.name + '" class="exi"></div><div style="flex:none"><div style="min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 0 6px"><h1 style="flex:1;min-width:0;font-size:25px;line-height:30px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1>' + '<button type="button" data-act="exOpt" aria-label="Notes, rest, swap or remove" class="tap" style="width:48px;height:44px;flex:none;border-radius:999px;display:flex;align-items:center;justify-content:center;' + GL + '">' + icon('M6 12h.01M12 12h.01M18 12h.01', '#0F1220', 24, 3.4) + '</button></div><p id="times" class="tn" style="padding-left:6px;font-size:15px;line-height:20px;font-weight:500;color:#565C6E">' + times(it) + '</p>' + (hint(it, all) ? '<p id="hint" style="padding-left:6px;font-size:15px;line-height:21px;font-weight:700;color:#2456E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(hint(it, all)) + '</p>' : '') +
+      main = '<div class="demo"><img id="demo" data-key="' + it.id + '" src="' + pic(it.id, S.pose === 'finish') + '" alt="' + e.name + '" class="exi"></div><div style="flex:none"><div style="min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 0 6px"><h1 style="flex:1;min-width:0;font-size:25px;line-height:30px;font-weight:700;letter-spacing:-.02em">' + e.name + '</h1>' + '<button type="button" data-act="exOpt" aria-label="Notes, rest, swap or remove" class="tap" style="width:48px;height:44px;flex:none;border-radius:999px;display:flex;align-items:center;justify-content:center;' + GL + '">' + icon('M6 12h.01M12 12h.01M18 12h.01', '#0F1220', 24, 3.4) + '</button></div><p id="times" class="tn" style="padding-left:6px;font-size:15px;line-height:20px;font-weight:500;color:#565C6E">' + times() + '</p>' + (hint(it, all) ? '<p id="hint" style="padding-left:6px;font-size:15px;line-height:21px;font-weight:700;color:#2456E6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(hint(it, all)) + '</p>' : '') +
         '' + head + '<div style="display:flex;flex-direction:column;gap:6px">' + rows + '</div>' + (S.hit[it.id] ? '<div style="padding:8px 6px 0">' + limitNote(it.id, S.hit[it.id]) + '</div>' : '') + (it.mins ? '' : '<div class="duo" style="margin-top:8px">' + small('setLess', '− Set', it.rows.length < 2) + small('setAdd', '+ Set', it.rows.length >= P.SETS_MAX) + '</div>') + '</div>';
-      bar = '<div role="timer" aria-live="off" aria-label="' + (tm && tm.k === 'rest' ? 'Rest timer' : 'Exercise timer') + '" style="position:absolute;left:14px;right:14px;bottom:10px;height:108px;padding:0 14px;border-radius:42px;display:flex;align-items:center;background:#12141C;color:#FFFFFF;box-shadow:0 14px 34px rgba(15,18,32,.3)">' +
-        '<svg width="92" height="92" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="40" fill="none" stroke="#3A3E4C" stroke-width="8"></circle><circle id="ring" class="ring" cx="46" cy="46" r="40" fill="none" stroke="#FFC21A" stroke-width="8" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="' + ringOffset() + '" transform="rotate(-90 46 46)"></circle></svg>' +
-        '<div style="margin-left:14px;width:84px"><div id="clock" style="font-size:' + (tm ? 34 : 26) + 'px;line-height:42px;font-weight:800;letter-spacing:-.02em">' + (tm ? clock() : all ? 'Done' : 'Ready') + '</div><div id="restLabel" style="font-size:15px;line-height:19px;font-weight:700">' + (tm && tm.k === 'rest' ? 'Rest' : all ? '' : it.mins ? 'Easy pace' : 'Set ' + (cur + 1)) + '</div></div>' +
-        (all ? '<button type="button" data-act="' + (last ? 'finishWk' : 'nextEx') + '" class="tap" style="margin-left:auto;width:140px;height:56px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#0F1220;background:#FFFFFF">' + (last ? 'Finish' : 'Next exercise') + '</button>'
-          : !tm || tm.k === 'set' ? '<button type="button" data-act="' + (tm ? 'endSet' : 'goSet') + '" class="tap" style="margin-left:auto;width:132px;height:60px;font-size:19px;' + (tm ? 'border:0;border-radius:999px;font-weight:700;color:#0F1220;background:#FFFFFF' : RED) + '">' + (tm ? 'Done' : 'Start') + '</button>'
-          : '<button type="button" data-act="add30" aria-label="Add 30 seconds" class="tap" style="margin-left:auto;width:56px;height:56px;border:0;border-radius:50%;font-size:16px;font-weight:700;color:#FFFFFF;background:#3A3E4C">+30</button>' +
-            '<button type="button" data-act="skip" class="tap" style="margin-left:8px;width:68px;height:56px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#0F1220;background:#FFFFFF">Skip</button>') + '</div>';
+      var v = T.view(w, Date.now(), nameOf);
+      bar = '<div role="timer" aria-live="off" aria-label="Timer" style="position:absolute;left:14px;right:14px;bottom:10px;height:108px;padding:0 12px 0 8px;border-radius:42px;display:flex;align-items:center;gap:12px;background:#12141C;color:#FFFFFF;box-shadow:0 14px 34px rgba(15,18,32,.3)">' +
+        '<div style="position:relative;width:94px;height:94px;flex:none;display:flex;align-items:center;justify-content:center"><div style="position:absolute;inset:0">' + ringSvg(94, v.part) + '</div><div id="clock" style="font-size:' + (v.big.length > 6 ? 19 : v.big.length > 4 ? 22 : 28) + 'px;line-height:32px;font-weight:800;letter-spacing:-.02em">' + v.big + '</div></div>' +
+        '<div style="flex:1;min-width:0"><p id="restLabel" style="padding:0 4px 6px;font-size:' + (v.line.length > 34 ? '14px;line-height:17px' : '16px;line-height:20px') + ';font-weight:700">' + v.line + '</p><div style="display:flex;gap:6px">' + v.btns.map(function (b) { return timerBtn(b, 50); }).join('') + '</div></div></div>';
     }
     return '<div class="scr" style="background:linear-gradient(180deg,#DAF1FC 0%,#DAF1FC 66%,#F2F3F8 92%)">' +
       (bar ? '<div class="noscroll" data-key="' + it.id + w.i + '" style="position:absolute;left:0;right:0;top:164px;bottom:124px;overflow-y:auto;padding:0 14px"><div style="min-height:100%;display:flex;flex-direction:column">' + main + '</div></div>' + bar + '<div aria-label="Workout so far" role="group" style="position:absolute;left:16px;top:114px;width:257px;height:48px;border-radius:999px;display:flex;align-items:center;padding:0 8px;' + GL + '">' + stat('wkT', wkTime(), 'time') + stat('', big1(wkVolume()) + ' kg', 'total weight') + stat('', wkSets() + ' of ' + w.items.reduce(function (n, i) { return n + P.working(i.rows).length; }, 0), 'sets') + '</div>' : '<div style="position:absolute;inset:0;padding:108px 14px 22px;display:flex;flex-direction:column"><div style="flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center"><img id="demo" data-key="' + it.id + '" src="' + pic(it.id, S.pose === 'finish') + '" alt="' + e.name + '" class="exi" style="height:100%;max-height:300px;aspect-ratio:1;object-fit:contain"></div>' + main + '</div>') +
       roundBtn('#today', 'Close workout', icon('M6 6l12 12M18 6 6 18', '#0F1220', 22, 2.3), 16) +
-      (w.kind ? '' : '<div style="position:absolute;left:78px;top:56px;width:190px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600;' + GL + '">' + arrow('prevEx', 'Exercise before', 'M14.5 5.5 8 12l6.5 6.5', !w.i) + '<button type="button" data-act="wkList" aria-label="Exercise ' + (w.i + 1) + ' of ' + w.items.length + '. All exercises" class="tap" style="flex:1;height:46px;padding:0;border:0;background:none;font-size:16px;font-weight:700;color:#2456E6;text-decoration:underline;text-underline-offset:4px;white-space:nowrap">' + (w.i + 1) + ' of ' + w.items.length + '</button>' + arrow(last ? 'finishWk' : 'nextEx', last ? 'Finish workout' : 'Next exercise', 'M9.5 5.5 16 12l-6.5 6.5') + '</div>') +
+      (w.kind ? '' : '<div style="position:absolute;left:78px;top:56px;width:190px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:space-between;font-size:16px;font-weight:600;' + GL + '">' + arrow('prevEx', 'Exercise before', 'M14.5 5.5 8 12l6.5 6.5', !w.i) + '<button type="button" data-act="wkList" aria-label="Exercise ' + (w.i + 1) + ' of ' + w.items.length + '. All exercises" class="tap" style="flex:1;height:46px;padding:0;border:0;background:none;font-size:16px;font-weight:700;color:#2456E6;text-decoration:underline;text-underline-offset:4px;white-space:nowrap">' + (w.i + 1) + ' of ' + w.items.length + '</button>' + arrow(w.i === w.items.length - 1 ? 'finishWk' : 'nextEx', w.i === w.items.length - 1 ? 'Finish workout' : 'Next exercise', 'M9.5 5.5 16 12l-6.5 6.5') + '</div>') +
       '<a href="#tutorial-' + e.id + '" class="tap" style="position:absolute;left:281px;top:56px;width:93px;height:48px;border-radius:999px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:600;color:#0F1220;text-decoration:none;' + GL + '">How to</a>' +
       (w.hurt ? '' : '<button type="button" data-act="hurt" class="tap" style="position:absolute;left:281px;top:114px;width:93px;height:48px;border-radius:999px;font-size:16px;font-weight:700;color:#B31B10;' + GL + '">It hurts</button>') + '</div>';
   };
@@ -745,7 +751,7 @@ h1,h2,p{margin:0}
     var card = 'padding:20px;border-radius:26px;background:#FFFFFF;box-shadow:none;';
     return '<div class="scr noscroll" style="overflow-y:auto;background:' + LIGHT + '"><div style="padding:80px 14px 40px;display:flex;flex-direction:column;gap:16px">' +
       '<div style="padding:0 6px"><h1 style="font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Well done</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:#565C6E">' + 'Two quick answers, so next time fits you better.</p></div>' +
-      '<section aria-label="Summary" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' + (WK.t1 && WK.t0 ? sumTile(Math.max(1, Math.round((WK.t1 - WK.t0) / 60000)), ' min', 'Time') : '') + (WK.kind ? sumTile(wkAll().filter(began).length, '', WK.kind === 'cardio' ? 'Activity' : 'Stretches') : sumTile(wkSets(), '', 'Sets') + sumTile(wkVolume(), ' kg', 'Total weight') + sumTile(wkAll().filter(began).length, '', 'Exercises')) + '</section>' +
+      '<section aria-label="Summary" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">' + (WK.secs ? sumTile(Math.max(1, Math.round(WK.secs / 60)), ' min', 'Time') : '') + (WK.kind ? sumTile(wkAll().filter(began).length, '', WK.kind === 'cardio' ? 'Activity' : 'Stretches') : sumTile(wkSets(), '', 'Sets') + sumTile(wkVolume(), ' kg', 'Total weight') + sumTile(wkAll().filter(began).length, '', 'Exercises')) + '</section>' +
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">' + (WK.kind ? 'How did it feel?' : 'How was the weight?') + '</h2><div role="group" aria-label="How was it" style="margin-top:14px;display:flex;gap:8px">' +
       [['easy', 'Easy'], ['good', 'Just right'], ['hard', 'Hard']].map(function (f) { return chip('feel', f[0], f[1], WK.feel === f[0], 'flex:1;padding:0 6px'); }).join('') + '</div></section>' +
       '<section style="' + card + '"><h2 style="font-size:21px;line-height:25px;font-weight:700">Any pain in a joint, your back or an old injury?</h2><p style="margin:4px 0 10px;font-size:15px;line-height:21px;color:#565C6E">Tired muscles don’t count.</p>' + painSlider('wk', WK.pain, 'Strongest pain today') + '</section>' +
@@ -793,7 +799,7 @@ h1,h2,p{margin:0}
   };
   // Only the workout goes to the AI, without its kg (a report can set those). Weight, height, age, check-up, surgery and pain never leave the phone.
   function coachContext() {
-    var c = chk(), st = todayState(), p = st === 'plan' ? todayPlan() : null, n = nextSession(), w = WK && WK.date === iso() && !WK.finish ? WK : null, it = w && w.items[w.i], cur = it ? nextRow(it) : -1;
+    var c = chk(), st = todayState(), p = st === 'plan' ? todayPlan() : null, n = nextSession(), w = liveWk(), it = w && w.items[w.i], cur = it ? nextRow(it) : -1;
     return {
       goal: { build: 'build muscle', lose: 'lose fat', strong: 'get stronger', fit: 'get fitter' }[H.goal],
       muscles: H.picks.join(', '),
@@ -1170,7 +1176,7 @@ h1,h2,p{margin:0}
   function checkReminder() {
     if (SCH.push || needsLogin() || AUTH.ask) return; // the server sends them, or nobody is here
     if (!SCH.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
-    if (WK && WK.date === iso()) return;
+    if (WK) return;
     var now = new Date(), l = planOn().list, ok = P.doneOn(l, logOn(iso())), x = l.filter(function (y, n) { var at = P.dateOf(y.date, y.t); return !ok[n] && now >= at - SCH.lead * 60000 && now - at < 10 * 60000 && SCH.fired !== y.date + y.t; })[0];
     if (!x) return;
     SCH.fired = x.date + x.t; saveSch();
@@ -1311,6 +1317,7 @@ h1,h2,p{margin:0}
     ST = read('training', { lift: {}, log: [], easier: false, hurt: {}, physio: '' }); ST.fix = ST.fix || {};
     X = read('extra', { date: '', add: [] });
     WK = read('workout', {}); if (!WK.items) WK = null; else wkAll().forEach(function (i) { if (!i.rows) { i.rows = P.oldRows(i); delete i.sd; } });
+    if (WK) T.upgrade(WK, Date.now());
     MY = read('mine', { at: 'gym', gear: null, own: [] }); MY.edits = MY.edits || {};
     S.saved = read('saved', {});
     var p = read('schedule', {}), had = p.week || p.days; SCH = P.schedule(p, iso());
@@ -1330,7 +1337,7 @@ h1,h2,p{margin:0}
     if (MY.atOn !== iso() && !(X.date === iso() && X.pick)) { l = planOn().list; ok = P.doneOn(l, logOn(iso())); l = l.filter(function (x, n) { return !ok[n]; })[0]; if (l && l.at) at = l.at; }
     return { at: at, gear: MY.gear || [] };
   }
-  function saveWK() { write('workout', WK); }
+  function saveWK() { tick.saved = Date.now(); write('workout', WK); aim(); }
   function chk() { return P.check(H); }
   function why(id) { return P.blocked(id, chk(), ST.hurt); }
   /** EasyFit's workout with this name, or the person's own version of it. */
@@ -1401,13 +1408,13 @@ h1,h2,p{margin:0}
   /** The workout in progress, without anything the check-up no longer allows. */
   function workout() {
     if (!WK) return null;
-    if (WK.date !== iso() || chk().status === 'stop' || chk().status === 'todo') { WK = null; saveWK(); return null; }
+    if (chk().status === 'stop' || chk().status === 'todo') { WK = null; saveWK(); return null; }
     if (WK.finish) return WK;
     // Lists of my own and an open page can be older than the check-up: what is blocked now goes out here.
     var cur = WK.items[WK.i];
     WK.items = WK.items.filter(function (i) { return !why(i.id) || i === cur && WK.hurt || began(i) && i !== cur; });
     if (!WK.items.length) { WK = null; saveWK(); return null; }
-    if (WK.kind && WK.items[WK.i] !== cur) { WK.side = 0; pausePlay(); }
+    if (WK.kind && WK.items[WK.i] !== cur) { WK.side = 0; WK.tm = null; T.arrive(WK, Date.now()); }
     WK.i = Math.max(0, Math.min(WK.items.indexOf(cur) >= 0 ? WK.items.indexOf(cur) : WK.i, WK.items.length - 1));
     WK.items.forEach(function (i) { var top = i.kg && topKg(i); if (i.kg) { i.kg = Math.min(i.kg, top); i.rows.forEach(function (r) { if (!r.d) r.kg = Math.min(r.kg, top); }); } });
     return WK;
@@ -1422,7 +1429,7 @@ h1,h2,p{margin:0}
   function wkSets() { return wkAll().reduce(function (n, i) { return n + P.working(i.rows).filter(function (r) { return r.d; }).length; }, 0); }
   function big1(n) { return Math.round(n).toLocaleString('en-US'); }
   function withSets(i) { i.rows = P.rows(i); return i; }
-  function busy() { return !!(WK && WK.date === iso() && !WK.finish); }
+  function busy() { return !!liveWk(); }
   function startWorkout() { return busy() || begin(todayPlan()); }
   /** Every strength workout starts here: today's state and every exercise are checked again. */
   function begin(p) {
@@ -1432,7 +1439,7 @@ h1,h2,p{margin:0}
     hideToast();
     var items = p.items.filter(function (i) { return !why(i.id); });
     if (!items.length) return false;
-    WK = { date: iso(), name: p.name, own: p.own, items: items.map(withSets), i: 0, feel: '', pain: 0, t0: Date.now(), tm: null }; saveWK();
+    WK = { date: iso(), name: p.name, own: p.own, items: items.map(withSets), i: 0, feel: '', pain: 0, v: 2, seen: Date.now(), tm: null }; saveWK();
     return true;
   }
   /** Cardio or stretching. The rules look again at the moment it starts. */
@@ -1443,12 +1450,12 @@ h1,h2,p{margin:0}
     if (!items.length) { S.msg = 'Pick something first.'; return false; }
     hideToast();
     S.msg = '';
-    WK = { date: iso(), kind: p.kind, name: p.name, items: items.map(withSets), i: 0, side: 0, feel: '', pain: 0, t0: Date.now(), tm: null };
-    startTimer(p.kind === 'cardio' ? 'run' : 'ready', p.kind === 'cardio' ? items[0].mins * 60000 : 5000); saveWK();
+    WK = { date: iso(), kind: p.kind, name: p.name, items: items.map(withSets), i: 0, side: 0, feel: '', pain: 0, v: 2, seen: Date.now(), tm: null };
+    T.start(WK, Date.now()); saveWK();
     return true;
   }
   function endWorkout(at) {
-    WK.hurt = false; WK.tm = null; WK.t1 = at || Date.now();
+    T.close(WK, at || Date.now()); WK.hurt = false;
     if (!wkAll().some(began)) { WK = null; saveWK(); location.hash = '#today'; return; }
     WK.finish = true; S.msg = ''; saveWK(); location.hash = '#rate';
   }
@@ -1456,7 +1463,7 @@ h1,h2,p{margin:0}
     var c = chk();
     var e = { date: WK.date, name: WK.name, feel: WK.feel, pain: WK.pain, base: c.baseline, items: wkAll().map(P.logItem).filter(function (i) { return i.done || i.list && i.list.length; }) };
     if (WK.kind) e.kind = WK.kind;
-    var secs = Math.round((WK.t1 - WK.t0) / 1000); if (secs > 0 && secs < 4 * 3600) e.secs = secs;
+    var secs = WK.secs; if (secs > 0 && secs < 4 * 3600) e.secs = secs;
     e.ask = c.limited || e.pain > 0;
     e.bad = P.tooMuch(e, c);
     if (WK.own) e.own = true;
@@ -1760,6 +1767,7 @@ h1,h2,p{margin:0}
     if (name === 'tutorial' && P.BY[id] && S.ex !== id) { S.ex = id; S.pose = 'start'; S.tab = 'how'; }
     if (name === 'mine') { if (S.own !== id) S.del = false; S.own = id; if (id && !ownById(id)) { S.own = ''; history.replaceState(null, '', '#mine'); } }
     if (name === 'workout' && !workout()) { name = 'today'; history.replaceState(null, '', '#today'); }
+    if (name === 'workout' && WK && WK.finish) { name = 'rate'; history.replaceState(null, '', '#rate'); }
     if (name === 'rate' && !(WK && WK.finish)) { name = 'today'; history.replaceState(null, '', '#today'); }
     if (name === 'result' && P.missing(H)) { name = 'check'; history.replaceState(null, '', '#check'); }
     if (name !== 'schedule') { S.wipe = false; S.bak = null; S.bakMsg = ''; }
@@ -1788,13 +1796,13 @@ h1,h2,p{margin:0}
     if (name === 'coach' && animate === 'chat') { var c = document.getElementById('chat'); c.scrollTop = c.scrollHeight; }
   }
   /** After "It hurts" in cardio or stretching: the next one waits until they tap. */
-  function playAgain() { if (!WK.kind) return; WK.side = 0; startTimer(WK.kind === 'cardio' ? 'run' : 'ready', WK.kind === 'cardio' ? WK.items[WK.i].mins * 60000 : 5000); pausePlay(); }
+  function playAgain() { WK.side = 0; WK.tm = null; T.arrive(WK, Date.now()); }
   function toggle(list, a) { var i = list.indexOf(a); if (i < 0) list.push(a); else list.splice(i, 1); }
   function toggleArea(list, x) { var i = list.map(function (y) { return y.area; }).indexOf(x.area); if (i < 0) list.push(x); else list.splice(i, 1); }
   /** This exercise hurts: leave it out for two weeks, and keep the sets already done. */
   function hurtNow() {
     var it = WK.items[WK.i];
-    ST.hurt[it.id] = iso(); saveST(); WK.hurt = false; WK.tm = null;
+    ST.hurt[it.id] = iso(); saveST(); WK.hurt = false; T.drop(WK, Date.now()); T.cancel(WK, Date.now());
     if (began(it)) WK.gone = (WK.gone || []).concat([it]);
     WK.items.splice(WK.i, 1); WK.i = Math.max(0, Math.min(WK.i, WK.items.length - 1));
   }
@@ -1810,6 +1818,7 @@ h1,h2,p{margin:0}
   function canAddSet(it) { return P.working(it.rows).length < P.maxSets(H, chk(), ST); }
   function minRest() { var c = chk(); return c.limited || c.older ? P.rhythm(H, c, ST).rest : 0; }
   function addToWk(id) { if (!WK || WK.kind || why(id) || !P.fits(id, place())) return; WK.items.push(withSets(P.item(id, H, chk(), ST))); saveWK(); undoToast(P.BY[id].name + ' added'); }
+  function tooShort(it) { undoToast(it.mins ? 'Less than 30 seconds, so it is not saved.' : 'Less than 5 seconds, so it is not saved.'); }
   function moveWk(a, b) { var cur = WK.items[WK.i]; reorder(WK.items, a, b); WK.i = WK.items.indexOf(cur); saveWK(); }
   function whereDone(all) {
     var m = SH, how = m.how || 'move', t = iso(), done = function (n) { if (m.one) n.asked = P.plus(t, -1); return n; };
@@ -1937,11 +1946,8 @@ h1,h2,p{margin:0}
     pickStr: function (a) { toggle(S.str, a); S.msg = ''; },
     startCardio: function () { wakeSound(); if (!S.act) { S.msg = 'Pick an activity first.'; return; } if (startPlay(P.cardio(S.act, S.mins, H, chk(), ST, undefined, place()))) { location.hash = '#workout'; return true; } },
     startStretch: function (a) { wakeSound(); if (startPlay(P.stretch(a === 'own' ? S.str : a, H, chk(), ST))) { S.str = []; location.hash = '#workout'; return true; } },
-    playPause: function () { var t = WK.tm; wakeSound(); if (t.k === 'pause') { var n = Date.now(); WK.tm = { k: t.was, at: n - (t.len - t.left), end: n + t.left, len: t.len }; } else pausePlay(); saveWK(); },
-    playNext: function () { if (playOn(false)) { endWorkout(); return true; } saveWK(); },
-    playBack: function () { if (WK.side) WK.side = 0; else if (WK.i) { WK.i--; } var it = WK.items[WK.i]; if (nextRow(it) < 0) it.rows[it.rows.length - 1].d = false; startTimer('ready', 5000); saveWK(); },
-    /** Finish cardio early: only the minutes really done are saved. */
-    playEnd: function () { var t = WK.tm, it = WK.items[0], ms = t.len - (t.k === 'pause' ? t.left : t.end - Date.now()); if (ms >= 30000) { it.mins = Math.max(1, Math.round(ms / 60000)); it.rows[0].d = true; } endWorkout(); return true; },
+    playNext: function () { if (T.skip(WK, Date.now())) { endWorkout(); return true; } saveWK(); },
+    playBack: function () { wakeSound(); T.back(WK, Date.now()); saveWK(); },
     goal: function (a) { H.goal = a; saveH(); },
     muscleView: function () { S.mode = 'muscle'; },
     skinView: function () { S.mode = 'skin'; },
@@ -1981,33 +1987,44 @@ h1,h2,p{margin:0}
     },
     // Workout
     startWk: function () { wakeSound(); if (startWorkout()) { location.hash = '#workout'; } return true; },
-    set: function (a) { var it = WK.items[WK.i], r = it.rows[+a]; wakeSound(); if (r.d) { r.d = false; it.t1 = 0; WK.tm = null; } else setDone(+a); saveWK(); },
+    set: function (a) { wakeSound(); tick(); if (!liveWk()) return true; var it = WK.items[WK.i]; if (!T.mark(WK, +a, Date.now())) tooShort(it); saveWK(); },
     warm: function (a) { var it = WK.items[WK.i], r = it.rows[+a]; if (!r.w || canAddSet(it)) r.w = !r.w; else undoToast(SETS_NO); saveWK(); },
-    setAdd: function () { var it = WK.items[WK.i], l = it.rows[it.rows.length - 1]; if (it.rows.length >= P.SETS_MAX) return; if (!canAddSet(it)) { undoToast(SETS_NO); return; } it.rows.push({ kg: l ? l.kg : it.kg, reps: l ? l.reps : 0, w: false, d: false }); it.t1 = 0; saveWK(); },
+    setAdd: function () { var it = WK.items[WK.i], l = it.rows[it.rows.length - 1]; if (it.rows.length >= P.SETS_MAX) return; if (!canAddSet(it)) { undoToast(SETS_NO); return; } it.rows.push({ kg: l ? l.kg : it.kg, reps: l ? l.reps : 0, w: false, d: false }); saveWK(); },
     setLess: function () {
-      var w = WK, it = w.items[w.i], r = it.rows.length > 1 && it.rows.pop(); if (!r) return; if (nextRow(it) < 0) it.t1 = Date.now(); else stopSet(); saveWK();
+      var w = WK, it = w.items[w.i], r = it.rows.length > 1 && it.rows.pop(); if (!r) return; if (nextRow(it) < 0 && WK.tm && WK.tm.k !== 'rest') T.drop(WK, Date.now()); saveWK();
       if (r.d) undoToast('Set removed', function () { if (WK === w) { it.rows.push(r); saveWK(); } });
     },
     wkList: function () { openSheet('order'); return true; },
     exOpt: function () { openSheet('exopt'); return true; },
     exRest: function (a) { var it = WK.items[WK.i]; it.rest = Math.max(minRest(), Math.min(300, it.rest + 15 * a)); saveWK(); render(false); return true; },
     exSwap: function () { openSheet('swapWk'); return true; },
-    wkSwapTo: function (a) { if (why(a)) return true; var it = WK.items[WK.i]; if (began(it)) WK.gone = (WK.gone || []).concat([it]); stopSet(); WK.items[WK.i] = withSets(P.item(a, H, chk(), ST)); saveWK(); closeSheet(function () { render(false); }); return true; },
+    wkSwapTo: function (a) { if (why(a)) return true; var it = WK.items[WK.i]; T.drop(WK, Date.now()); if (began(it)) WK.gone = (WK.gone || []).concat([it]); WK.items[WK.i] = withSets(P.item(a, H, chk(), ST)); saveWK(); closeSheet(function () { render(false); }); return true; },
     exRemove: function () { var i = WK.i; if (WK.items.length < 2) { openSheet('discard'); return true; } closeSheet(function () { actions.wkRemove(i); render(false); }); return true; },
-    wkOpen: function (a) { stopSet(); WK.i = +a; saveWK(); closeSheet(function () { render(false); }); return true; },
+    wkOpen: function (a) { T.open(WK, +a, Date.now()); saveWK(); closeSheet(function () { render(false); }); return true; },
     wkMove: function (a) { var p = a.split('.'); moveWk(+p[0], +p[0] + +p[1]); },
     wkRemove: function (a) {
       var w = WK, k = +a, cur = w.items[w.i], x; if (w.items.length < 2) { openSheet('discard'); return true; }
-      if (k === w.i) stopSet(); x = w.items.splice(k, 1)[0]; w.i = cur === x ? Math.min(k, w.items.length - 1) : w.items.indexOf(cur); saveWK();
-      undoToast(P.BY[x.id].name + ' removed', function () { if (WK !== w) return; var c = w.items[w.i]; w.items.splice(k, 0, x); w.i = cur === x ? k : w.items.indexOf(c); saveWK(); });
+      if (k === w.i) T.leave(w, Date.now()); x = w.items.splice(k, 1)[0]; w.i = cur === x ? Math.min(k, w.items.length - 1) : w.items.indexOf(cur); T.arrive(w, Date.now()); saveWK();
+      undoToast(P.BY[x.id].name + ' removed', function () { if (WK !== w) return; var c = w.items[w.i], n = Date.now(); if (cur === x) T.leave(w, n); w.items.splice(k, 0, x); w.i = cur === x ? k : w.items.indexOf(c); T.arrive(w, n); saveWK(); });
     },
     wkAdd: function () { openSheet('pick', { to: 'wk' }); return true; },
     askDiscard: function () { openSheet('discard'); return true; },
-    goSet: function () { var it = WK.items[WK.i], n = Date.now(); wakeSound(); it.t0 = it.t0 || n; WK.tm = { k: 'set', at: n }; if (setLen(it)) WK.tm.end = n + setLen(it); saveWK(); },
-    endSet: function () { wakeSound(); setDone(nextRow(WK.items[WK.i])); saveWK(); },
-    nextEx: function () { stopSet(); WK.i++; saveWK(); },
-    prevEx: function () { stopSet(); if (WK.i) WK.i--; saveWK(); },
-    hurt: function () { WK.hurt = true; if (WK.kind) pausePlay(); else WK.tm = null; saveWK(); },
+    goSet: function () { wakeSound(); T.start(WK, Date.now()); saveWK(); render(false); tock(WK.tm, Date.now()); keepAwake(); return true; },
+    cancel: function () { T.cancel(WK, Date.now()); saveWK(); },
+    pause: function () { tick(); if (liveWk()) { T.pause(WK, Date.now()); saveWK(); } },
+    goOn: function () { wakeSound(); T.resume(WK, Date.now()); saveWK(); },
+    endSet: function () {
+      wakeSound(); tick(); if (!liveWk()) return true;
+      var w = WK, it = w.items[w.i], n = Date.now(), short = w.tm && it.mins && T.ran(w.tm, n) < 30000;
+      if (!w.tm || w.tm.k !== 'set') return; // it ended by itself a moment ago
+      if (w.kind) { if (T.sideDone(w, n)) { endWorkout(); if (short) tooShort(it); return true; } } else if (!T.done(w, n)) tooShort(it);
+      saveWK();
+    },
+    nextEx: function () { T.open(WK, WK.i + 1, Date.now()); saveWK(); },
+    prevEx: function () { T.open(WK, WK.i - 1, Date.now()); saveWK(); },
+    oldSave: function () { delete WK.ask; askForgot.open = false; closeSheet(function () { endWorkout(WK.seen); }); return true; },
+    oldGo: function () { askForgot.open = false; closeSheet(goOnOld); return true; },
+    hurt: function () { tick(); if (!liveWk()) return true; WK.hurt = true; T.pause(WK, Date.now()); saveWK(); },
     hurtNo: function () { WK.hurt = false; saveWK(); },
     hurtSkip: function () { var end = WK.i >= WK.items.length - 1 && WK.kind; hurtNow(); if (!WK.items.length || end) { endWorkout(); return true; } playAgain(); saveWK(); },
     hurtSwap: function (a) { var i = WK.i, m = WK.items[i].mins; hurtNow(); if (why(a)) return; WK.items.splice(i, 0, withSets(P.item(a, H, chk(), ST, WK.kind === 'cardio' ? m : 0))); WK.i = i; playAgain(); saveWK(); },
@@ -2019,8 +2036,8 @@ h1,h2,p{margin:0}
     painToday: function () { H.painOn = iso(); saveH(); },
     sawPhysio: function () { ST.physio = iso(); saveST(); },
     addToday: function (a) { if (why(a)) return; if (X.date !== iso()) X = { date: iso(), add: [] }; X.add.push(a); write('extra', X); },
-    add30: function () { if (WK.tm) WK.tm.end += 30000; saveWK(); },
-    skip: function () { WK.tm = null; saveWK(); },
+    add30: function () { T.add(WK, 30000); saveWK(); },
+    skip: function () { T.skipRest(WK, Date.now()); saveWK(); },
     lead: function (a) { SCH.lead = +a; SCH.rev++; saveSch(); syncPush(); },
     notify: function () { toggleNotify(); return true; },
     ics: function () { downloadCalendar(); },
@@ -2038,15 +2055,16 @@ h1,h2,p{margin:0}
     logout: function () { logOut(); return true; },
     toLogin: function () { if (AUTH.session) { A.expire(); return true; } AUTH.localOnly = false; A.save(); L = freshL(); location.hash = '#login'; return true; },
     swap: function (a) {
-      if (why(a) || WK && WK.date === iso() && WK.kind || !startWorkout()) return;
+      if (why(a) || WK && WK.kind || !startWorkout()) return;
       var at = WK.items.map(function (i) { return i.id; }).indexOf(a), g = P.BY[a].group;
       if (at < 0) {
         // Take the place of an exercise for the same muscles that has not started, or of the current one.
         WK.items.forEach(function (i, k) { if (at < 0 && P.BY[i.id].group === g && !began(i)) at = k; });
         if (at < 0) { at = WK.i; if (began(WK.items[at])) { at++; WK.items.splice(at, 0, null); } }
+        if (at === WK.i) T.drop(WK, Date.now());
         WK.items[at] = withSets(P.item(a, H, chk(), ST));
       }
-      stopSet(); WK.i = at; saveWK(); location.hash = '#workout'; return true;
+      if (at !== WK.i) T.open(WK, at, Date.now()); saveWK(); location.hash = '#workout'; return true;
     }
   };
   phone.addEventListener('click', function (e) {
@@ -2149,7 +2167,8 @@ h1,h2,p{margin:0}
     if (e.target.dataset.pause != null && e.target.value && SH) SH.to = e.target.value;
   });
   setInterval(checkReminder, 20000);
-  document.addEventListener('visibilitychange', function () { checkReminder(); tick(); keepAwake(); });
+  document.addEventListener('visibilitychange', function () { checkReminder(); if (document.hidden) return wkAway(); if (AC && AC.state !== 'running') wakeSound(); loop(); keepAwake(); });
+  window.addEventListener('pagehide', function () { if (!document.hidden) wkAway(); });
   window.addEventListener('online', function () { if (current === 'login' && A.state !== 'on') checkLogin(); });
   // Another tab logged in or out: start again with that person.
   window.addEventListener('storage', function (e) {
@@ -2159,7 +2178,7 @@ h1,h2,p{margin:0}
   });
   try { if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
   window.addEventListener('hashchange', function () { emailLink(); render(true); });
-  setInterval(tick, 500);
+  loop();
   window.addEventListener('hashchange', function () { if (A.cloud === 'waiting') cloudSoon(); });
   window.addEventListener('online', cloudSoon);
   document.addEventListener('visibilitychange', function () { if (document.hidden ? A.unsaved() : AUTH.session) cloud(); });

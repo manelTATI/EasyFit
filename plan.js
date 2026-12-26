@@ -539,6 +539,8 @@ globalThis.EasyPlan = (function () {
   /** One exercise for the log. kg, sets and done count the real sets, not the warm-ups. */
   function logItem(i) {
     var done = i.rows.filter(function (r) { return r.d; }), w = working(done), out = { id: i.id, kg: w.reduce(function (m, r) { return Math.max(m, r.kg); }, 0), sets: working(i.rows).length, mins: i.mins, done: w.length };
+    // Cardio: the minutes that were really done (r.s: seconds). A tick by hand, without the timer, counts as planned.
+    var s = done.reduce(function (n, r) { return n + (r.s || 0); }, 0); if (i.mins && s) out.mins = Math.max(1, Math.round(s / 60));
     if (!i.mins) out.list = done.map(function (r) { return { kg: r.kg, reps: r.reps, w: !!r.w }; });
     return out;
   }

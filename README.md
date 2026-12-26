@@ -35,6 +35,17 @@ Machines move by 2.5 kg, dumbbells by 1 kg, and you can type a number. `P.limit`
 weight, your own limit in the check-up, and for gentle exercises one step above the last weight that went well. Two dumbbells
 share the limit. A switch on each exercise stops EasyFit from raising the weight by itself; it still goes down after too much.
 
+## The timer
+
+`timer.js` is the one clock. The timer, the ring, the picture and what is saved all read from it, and `tests/timer.test.mjs` runs it with a made-up time.
+It keeps start times and never counts ticks, so a locked phone, midnight or summer time change nothing. In short:
+
+- 3, 2, 1 comes before each set and is not counted. A set can be paused; going to another exercise pauses it too.
+- The minutes and seconds really done are saved. Less than 30 seconds of cardio, or 5 seconds of a hold, is not saved.
+- With the phone locked, cardio, holds and rests go on and end at the right moment. A set of reps stops after 2 minutes away, and EasyFit asks.
+- The total time leaves out pauses, and times away of more than 5 minutes in which no timer was running.
+- After midnight a workout stays, and is saved on the day it started. After 6 hours without a touch, EasyFit asks if it should save it.
+
 ## Safety rules
 
 `plan.js` holds the exercise list, the safety rules and the workout builder. The rules decide, never the AI.
@@ -82,7 +93,7 @@ answers in it, so keep it private.
 ## Offline
 
 After the first visit, the whole app is saved on the phone (`sw.js`), so it opens fast and works without internet.
-Only the login and the AI coach need internet. After changing `index.html`, `plan.js`, `accounts.js` or a picture, run
+Only the login and the AI coach need internet. After changing `index.html`, `plan.js`, `timer.js`, `accounts.js` or a picture, run
 `npm run stamp`, or phones keep the old version. `npm test` fails if you forget. A phone shows a new version the
 second time it is opened.
 
