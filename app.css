@@ -1,0 +1,108 @@
+/*
+ * EasyFit's look. All colors are here, once for light and once for dark: the page only uses their names.
+ * Blue pages (login, goal, the big card on Today) are the same in both.
+ */
+:root{color-scheme:light;
+  --bg:#F3F4F8;--sheet:#F3F4F8;--card:#FFFFFF;--ink:#0F1220;--soft:#565C6E;--mute:#8A93AE;--line:#DFE2EB;--fill:#EEF0F6;--seg:#E4E6EE;--segOn:#FFFFFF;--off:rgba(255,255,255,.55);--press:#EDEFF5;
+  --brand:#2456E6;--brandT:#2456E6;--tint:#E3EBFD;--pic:linear-gradient(180deg,#F0F3FB,#DFE7F8);
+  --warn:#FFE8A3;--bad:#FFD9D5;--amber:#7A4B00;--red:#B31B10;--redBg:#D92316;--good:#1C7C43;--goodBg:#D5F2DF;
+  --glass:rgba(255,255,255,.74);--glassL:rgba(255,255,255,.9);--bar:#12141C;--barB:#3A3E4C;--toast:#0F1220;--shade:rgba(15,18,32,.36);--fade:rgba(243,244,248,0);
+  --sky:linear-gradient(180deg,#DCE9FD 0%,#E6EDFB 58%,#F3F4F8 92%);--stage:linear-gradient(180deg,#E4ECFD 0%,#D3DFF8 100%);
+  --cardio:#C2560C;--stretch:#0E8A6B;--rest:#9DB4F0;--mid:#FFB52E;--tired:#EE4B2B;
+  --round:ui-rounded,'SF Pro Rounded',-apple-system,system-ui,Roboto,sans-serif}
+:root[data-look=dark]{color-scheme:dark;
+  --bg:#0B0D14;--sheet:#10131C;--card:#1A1E2A;--ink:#F3F5FB;--soft:#A6ADBF;--mute:#7C849B;--line:#2B3040;--fill:#242938;--seg:#1C202C;--segOn:#3A4156;--off:rgba(23,26,36,.55);--press:#202432;
+  --brand:#2F62F0;--brandT:#8FB0FF;--tint:#1E2A52;--pic:linear-gradient(180deg,#262D40,#1C2130);
+  --warn:#40330F;--bad:#4A211D;--amber:#FFCF70;--red:#FF9389;--redBg:#D92316;--good:#23834B;--goodBg:#143623;
+  --glass:rgba(38,43,58,.74);--glassL:rgba(34,38,52,.92);--bar:#1B1F2C;--barB:#3A4156;--toast:#2A3042;--shade:rgba(0,0,0,.6);--fade:rgba(11,13,20,0);
+  --sky:linear-gradient(180deg,#1B2440 0%,#141A2C 58%,#0B0D14 92%);--stage:linear-gradient(180deg,#1C2747 0%,#121829 100%);
+  --cardio:#D2691E;--stretch:#13906F}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:#DCE4F7;font-family:-apple-system,'SF Pro Text',system-ui,Roboto,sans-serif;color:var(--ink);overflow:hidden;-webkit-font-smoothing:antialiased}
+[data-look=dark] body{background:#05060A}
+#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#phone{width:390px;height:844px;position:relative;overflow:hidden;border-radius:48px;box-shadow:0 30px 80px rgba(18,48,166,.28);transform-origin:center center;flex:none;background:var(--bg)}
+@media (max-width:500px){body,[data-look=dark] body{background:var(--bg)}#stage{align-items:flex-start}#phone{border-radius:0;box-shadow:none;transform-origin:top center}}
+/* .typing: a text field is in use on a phone. #phone is then only as high as the space above the keyboard (see fit). */
+.typing nav[aria-label=Main],.typing [role=timer],.typing .hero{display:none!important}
+.typing #ask{bottom:12px!important}.typing #chat{bottom:84px!important}
+.typing .login{justify-content:flex-start!important;padding-top:58px!important}.typing .login h1{margin:0!important;font-size:24px!important;line-height:30px!important}.tight .login h1{display:none}
+.hero{display:contents}.logo{align-self:center;width:132px;height:132px;flex:none;border-radius:34px;padding:6px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.7);box-shadow:0 0 60px rgba(255,255,255,.35),0 18px 40px rgba(6,19,79,.35)}
+.logo img{display:block;width:100%;height:100%;border-radius:28px}
+@media (max-width:500px) and (max-height:760px){.logo{width:92px;height:92px;border-radius:26px;padding:5px}.logo img{border-radius:21px}.hero>svg{top:-40px!important}}
+.login input:-webkit-autofill{-webkit-box-shadow:inset 0 0 0 60px #EAF1FF;-webkit-text-fill-color:#0F1220}
+.login input::placeholder{color:#565C6E}
+/* --crop: the empty space for the status bar at the top of each screen, hidden when the phone already leaves it free */
+.scr{position:absolute;inset:calc(-1*var(--crop,0px)) 0 0;overflow:hidden}
+#safe{position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top)}
+h1,h2,h3,p{margin:0}
+button{font:inherit;color:inherit}
+a{color:inherit}
+input::placeholder,textarea::placeholder{color:var(--soft)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.noscroll{scrollbar-width:none}.noscroll::-webkit-scrollbar{display:none}
+:focus-visible{outline:3px solid #FFC21A;outline-offset:2px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--brand)}
+/* The pictures of the exercises have no background of their own. */
+img[src*="img/ex/"]{background:var(--pic)}img.exi,img.bare{background:none}
+
+/* ---- Pieces ---- */
+.big{font-size:34px;line-height:40px;font-weight:800;letter-spacing:-.025em}
+.h2{font-size:21px;line-height:26px;font-weight:700;letter-spacing:-.01em}
+.soft{font-size:15px;line-height:20px;color:var(--soft)}
+.num{font-family:var(--round);font-variant-numeric:tabular-nums;font-weight:800;letter-spacing:-.01em}
+.tn,#clock{font-variant-numeric:tabular-nums}
+.card{flex:none;border-radius:26px;background:var(--card)}
+.grp{flex:none;border-radius:26px;overflow:hidden;background:var(--card)}.grp>*+*{box-shadow:inset 0 .5px 0 var(--line)}
+.grp>.exr{border-color:transparent!important;border-radius:0!important}.grp>.exr[aria-pressed=true]{background:var(--tint)!important}
+.lrow{width:100%;min-height:54px;padding:8px 16px;border:0;background:var(--card);display:flex;align-items:center;gap:12px;font-size:17px;line-height:22px;font-weight:500;text-align:left;color:var(--ink);text-decoration:none}.lrow:active{background:var(--press)}.lrow:disabled{opacity:.35}
+.duo{display:flex;gap:8px}.duo>*{flex:1 1 0!important;min-width:0;padding-left:8px!important;padding-right:8px!important}
+.quick{display:flex;gap:8px}.quick>button{flex:1 1 auto;min-height:46px;padding:0 12px;border:0;border-radius:999px;background:var(--card);display:flex;align-items:center;justify-content:center;gap:7px;font-size:15px;font-weight:600;white-space:nowrap}
+.rail{display:flex;gap:10px;overflow-x:auto;padding:0 14px;scroll-snap-type:x proximity;scroll-padding:14px}.rail>*{scroll-snap-align:start;flex:none}
+.dots{display:flex;gap:6px}
+.icn{width:44px;height:44px;flex:none;border:0;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.link{min-height:44px;padding:0 6px;border:0;background:none;font-size:16px;font-weight:600;color:var(--brandT);text-decoration:none;display:inline-flex;align-items:center}
+/* Under the bar at the bottom the page fades out, so its text never mixes with the names in the bar. */
+.fadeB{position:absolute;left:-14px;right:-14px;bottom:-22px;height:104px;z-index:-1;pointer-events:none;background:linear-gradient(180deg,var(--fade),var(--bg) 72%)}
+.fadeT{position:absolute;left:0;right:0;top:0;height:128px;pointer-events:none;background:linear-gradient(180deg,var(--bg) 82%,var(--fade))}
+.hit{position:relative}.hit::after{content:'';position:absolute;inset:-8px}
+/* The set of the workout page: less, the number, more. */
+.step{flex:1;min-width:0;height:72px;border-radius:24px;background:var(--card);display:flex;align-items:center}
+.step>button{width:46px;height:72px;flex:none;padding:0;border:0;background:none;font-size:30px;line-height:30px;font-weight:500;color:var(--brandT)}
+.step>button:disabled{opacity:.3}
+.step>label{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+.step input{width:100%;height:40px;padding:0;border:0;border-radius:12px;background:none;text-align:center;font:inherit;font-family:var(--round);font-size:29px;font-weight:800;color:var(--ink)}
+.step span{font-size:13px;line-height:16px;font-weight:500;color:var(--soft)}
+
+/* The 3D person (coach3d.js) takes all the free height. The picture stays until the person is drawn. */
+.c3{position:relative;flex:1 0 170px;min-height:170px}.c3>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .35s}.c3>canvas{opacity:0;transition:opacity .35s}.c3.live>canvas{opacity:1}.c3.live>img{opacity:0}.c3.live~.pose2,.c3.live .pose2,.c3.wait .pose2{display:none!important}
+.word{position:absolute;left:18px;top:0;z-index:1;pointer-events:none;font-size:15px;line-height:20px;font-weight:700;color:var(--soft)}.word b{display:block;max-width:200px;font-size:27px;line-height:31px;font-weight:800;letter-spacing:-.02em;color:var(--brandT)}.word b.long{font-size:20px;line-height:24px}
+/* The muscle body (muscles3d.js) */
+.m3{position:absolute;inset:0}.m3>canvas{opacity:0;transition:opacity .35s}.m3.live>canvas{opacity:1}.m3>img{position:absolute;left:50%;top:18px;height:calc(100% - 74px);transform:translateX(-50%);transition:opacity .35s}.m3.live>img{opacity:0}
+
+/* ---- Motion: only transform and opacity ---- */
+.tap{transition:transform .3s cubic-bezier(.34,1.4,.64,1),background-color .2s,color .2s;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tap:active{transform:scale(.96)}
+.row{transition:background-color .2s}.row.done{animation:pop .3s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{0%{transform:scale(.96)}60%{transform:scale(1.02)}100%{transform:none}}
+.grow{transform-origin:0 144px;animation:grow .35s cubic-bezier(.34,1.3,.64,1)}@keyframes grow{from{transform:scaleY(0)}}
+.spread{transform-origin:95px 88px;animation:spread .35s cubic-bezier(.34,1.3,.64,1)}@keyframes spread{from{transform:scale(0)}}
+.flame{animation:flame .35s cubic-bezier(.34,1.56,.64,1)}@keyframes flame{from{transform:scale(.6)}}
+.knob{transition:transform .25s cubic-bezier(.34,1.4,.64,1)}
+.line{animation:efPose .35s cubic-bezier(.34,1.4,.64,1);transform-origin:center}
+@keyframes efPose{from{opacity:.4;transform:scale(.97)}to{opacity:1;transform:none}}
+.up{animation:up .5s cubic-bezier(.22,1,.36,1) both}@keyframes up{from{opacity:0;transform:translateY(18px)}}
+.ring{transition:stroke-dashoffset 1s linear}
+/* Screens: the new one and the old one move together. */
+.inR{animation:inR .32s cubic-bezier(.22,1,.36,1);z-index:2}.outL{animation:outL .32s cubic-bezier(.22,1,.36,1) both}
+.inL{animation:inL .32s cubic-bezier(.22,1,.36,1)}.outR{animation:outR .32s cubic-bezier(.22,1,.36,1) both;z-index:2}
+.inF{animation:fade .22s ease-out;z-index:2}.outF{animation:none}
+@keyframes inR{from{transform:translateX(100%)}}@keyframes outL{to{transform:translateX(-30%)}}
+@keyframes inL{from{transform:translateX(-30%)}}@keyframes outR{to{transform:translateX(100%)}}
+@keyframes fade{from{opacity:0}}
+#shade{position:absolute;inset:0;z-index:20;background:var(--shade);transition:opacity .28s}
+#sheet{position:absolute;left:8px;right:8px;bottom:8px;z-index:21;max-height:86%;display:flex;flex-direction:column;border-radius:40px;overflow:hidden;background:var(--sheet);box-shadow:0 12px 50px rgba(15,18,32,.3);transition:transform .32s cubic-bezier(.22,1.2,.36,1)}
+#shade.off{opacity:0}#sheet.off{transform:translateY(108%)}
+#toast{position:absolute;left:14px;right:14px;bottom:100px;z-index:22;display:flex;justify-content:center;pointer-events:none}.wk #toast{bottom:auto;top:142px}
+@media (prefers-reduced-motion: reduce){.line,.row.done,.grow,.spread,.flame,.up{animation:none}.tap,.ring,.knob,.row{transition:none}.inR,.inL,.inF{animation:fade .15s linear;z-index:2}.outL,.outR{animation:none;z-index:auto}#sheet,#shade{transition:opacity .15s}#sheet.off{transform:none;opacity:0}}

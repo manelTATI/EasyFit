@@ -5,22 +5,39 @@ surgery or chronic pain. EasyFit leaves out the exercises that could be too much
 adapts it with your pain ratings. An AI coach answers questions about training.
 
 Open `index.html` in a browser. There is no build step.
-Blue is the main button; red is only for removing and for "It hurts".
 On a computer it shows a phone in the middle of the page; on a phone it fills the screen.
 
 ## Screens
 
-1. Goal
-2. Check-up in 3 steps: body, bilan, health questions, then the result (what is left out, and why)
-3. Body (3D body, your numbers, muscle picker)
-4. Today (your workout, or why there is none today). Tap an exercise to change its sets, reps, rest or weight, swap it, move it or remove it. Your version of each suggested workout is kept for next time; "Back to EasyFit's suggestion" undoes it. "Options" moves, skips or shortens today
-5. Exercises (58: gym, home, cardio, stretching). Each has How to, My progress, History and "Start this exercise"
-6. My workouts (up to 20 of your own, with 15 exercises each)
-7. Cardio and Stretching (one big timer)
-8. Workout (a table of sets with last time, kg and reps, warm-ups, timers, "It hurts"), a summary and a short rating
-9. AI coach
-10. Progress (weeks in a row, 6 months, calendar, muscle balance, best weights, achievements) and My weights
-11. Schedule (your week, breaks, reminders, account, backup), opened from the bell on Today
+Three tabs, **Today**, **Train** and **Me**, and the coach (the star next to them). One big button on each page.
+
+- **First start**: goal, then the check-up with one question on each page. Later the check-up is a list: tap a line to change one thing.
+- **Today**: your workout and Start. Under it: less time, gym or home, swap. "How do you feel today?" makes the workout lighter when you
+  are tired or sore, never harder. Tap an exercise to change, swap, move or remove it. A day off has its own page.
+- **Train**: find any exercise, programs, my workouts (up to 20 with 15 exercises), cardio and stretching.
+- **Programs**: five plans of 4 to 8 weeks. They fill the schedule, and `plan.js` still makes every workout and keeps every limit.
+- **Workout**: the 3D person, one row with kg and reps, one timer with one main button, "It hurts". All sets are one tap away.
+- **After it**: a summary, new bests, two questions, and a picture to share. The picture never has body weight or health on it.
+- **Me**: a 3D muscle body to turn and tap (rested, recovering, tired), new bests, my week, progress, my weights, schedule.
+- **Settings**: light, dark or like the phone, the voice coach, check-up, reminders, account, backup.
+
+Old addresses (`#machines`, `#body`, `#settings`) still open the right page.
+
+## Look
+
+`app.css` has every color as a variable, once for light and once for dark (`:root[data-look=dark]`), and the shared pieces (`.card`, `.lrow`,
+`.quick`, `.rail`). Use the variables in `index.html`, not color codes. Blue is the main action, yellow is a win or a caution, red is only for
+"It hurts" and deleting.
+
+## Rested muscles, new bests, programs
+
+`plus.js` works these out from the saved workouts; nothing new is stored except the program, today's "How do you feel?" and the last recap you saw.
+**"46% rested" is an estimate** from the sets, the weights and the hours since then. It does not know your sleep, food or health, it never
+unlocks an exercise, and a physiotherapist or trainer has not checked it. The voice uses the phone's own speech and sends nothing.
+
+The muscle body is `vendor/body.bin`, made by `tools/make-body.py` from **BodyParts3D, © The Database Center for Life Science**, license
+[CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en). The credit in Settings must stay, and a changed `body.bin` keeps the same license.
+`muscles3d.js` draws it. Without WebGL a picture is shown instead.
 
 ## Home, cardio and stretching
 
@@ -104,13 +121,13 @@ without an account and somebody logs in, EasyFit asks "Is the EasyFit data on th
 the safety limits of one person are wrong for another. If the account already has data, a yes adds the two together and keeps
 the stricter limits. When a login ends, the data stays on the phone and comes back after the next login.
 
-On Schedule, "Save a backup" makes a file with everything, and "Restore" reads it on any phone. The file has health
+In Settings, "Save a backup" makes a file with everything, and "Restore" reads it on any phone. The file has health
 answers in it, so keep it private.
 
 ## Offline
 
 After the first visit, the whole app is saved on the phone (`sw.js`), so it opens fast and works without internet.
-Only the login and the AI coach need internet. After changing `index.html`, `plan.js`, `timer.js`, `accounts.js` or a picture, run
+Only the login and the AI coach need internet. After changing `index.html`, `app.css`, a `.js` file or a picture, run
 `npm run stamp`, or phones keep the old version. `npm test` fails if you forget. A phone shows a new version the
 second time it is opened.
 
@@ -138,7 +155,7 @@ Logging out stops the reminders on that phone.
    work, because Vercel puts a login in front of them.
 2. In Vercel, add `PUSH_KEY`. Its value is in `push-key.local.txt`. Redeploy.
 3. In Supabase, open SQL Editor, paste everything from `push-setup.local.sql` and run it.
-4. On the phone, open EasyFit from the Home Screen, log in, and turn on Phone notifications on Schedule.
+4. On the phone, open EasyFit from the Home Screen, log in, and turn on Phone notifications in Settings.
 
 Both `.local` files are private and git ignores them. Keep the key: a new one turns off every phone's reminders.
 
@@ -209,5 +226,5 @@ in the check-up. The model is set at the top of `api/coach.js`.
 ## Pictures
 
 The 3D body and machine pictures come from the EasyFit Figma file.
-Exercise pictures in `img/ex/`: [Exercise data by RepDB (repdb.co)](https://repdb.co), free tier. The credit must stay visible
-in the app, and the pictures may not be shared as a dataset or used as input for generative AI.
+Exercise labels: [Exercise data by RepDB (repdb.co)](https://repdb.co), free tier. The credit must stay visible in the app.
+The pictures in `img/ex/` are EasyFit's own, made from the 3D person by `tools/make-pictures.mjs`.

@@ -1042,7 +1042,9 @@ globalThis.EasyPlan = (function () {
             return e;
           }, 1000)
         },
-        mine: !o.mine ? null : { at: one(['gym', 'home'])(o.mine.at) || 'gym', gear: o.mine.gear == null ? null : list(o.mine.gear, must(one(['band', 'dumbbell'])), 2), own: list(o.mine.own, readOwn, OWN_MAX), edits: map(o.mine.edits, Object.keys(ROUTINES), function (l) { return list(l, readEdit, OWN_ITEMS); }) },
+        mine: !o.mine ? null : { at: one(['gym', 'home'])(o.mine.at) || 'gym', gear: o.mine.gear == null ? null : list(o.mine.gear, must(one(['band', 'dumbbell'])), 2), own: list(o.mine.own, readOwn, OWN_MAX), edits: map(o.mine.edits, Object.keys(ROUTINES), function (l) { return list(l, readEdit, OWN_ITEMS); }),
+          // The program they follow (plus.js): only its name and its first day.
+          prog: o.mine.prog && one(['start', 'muscle', 'lean', 'home', 'move'])(o.mine.prog.id) && date(o.mine.prog.from) ? { id: o.mine.prog.id, from: o.mine.prog.from } : null },
         saved: map(o.saved, ids, function (v) { return v === true; }),
         schedule: !o.schedule ? null : o.schedule.week ? {
           week: Array.isArray(o.schedule.week) && o.schedule.week.length === 7 ? o.schedule.week.map(function (l) { return list(l, readSession, 2); }) : bad(),
