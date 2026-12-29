@@ -109,14 +109,15 @@
   function kgText(id, kg) { return (P.BY[id].two ? '2 × ' : '') + num(kg) + ' kg'; }
 
   screens.today = function () {
-    var c = chk(), st = todayState(), t = session(), hero, list = '', p = null, all = st === 'plan' && allDone(), top = '', run = P.streak(ST.log, iso(), SCH.pauses).now;
+    var c = chk(), st = todayState(), t = session(), hero, list = '', p = null, all = st === 'plan' && allDone(), free = st === 'plan' && !all && !WK && !t.today, top = '', run = P.streak(ST.log, iso(), SCH.pauses).now;
     if (st === 'todo') hero = heroCard('Let’s make it yours', para('A few quick questions about your body and health, one at a time. Then EasyFit makes your workout.'), redLink('#check', 'Start my check-up'));
     else if (st === 'stop') hero = heroCard('No workout for now', para(esc(c.why[0]), true) + para(esc(c.ask[0] || ''), true), redLink('#result', 'See why'), '', 'var(--bad)');
     else if (st === 'physio') hero = heroCard('Time to see a physio', para('Two of your last workouts were too much for your body. Show a physio your workouts on the Progress page before you train again.', true), redBtn('sawPhysio', 'My physio says I can train'), '', 'var(--warn)');
     else if (st === 'next') hero = heroCard('How do you feel since your last workout?', para('Your answer changes your next weights.', true), '<div style="display:flex;flex-direction:column;gap:8px">' + whiteBtn('nextDay', 'Same as usual, or better', 'same') + whiteBtn('nextDay', 'A bit more pain', 'more') + whiteBtn('nextDay', 'Much more pain, or still worse', 'worse') + '</div>', '', 'var(--warn)');
     else if (st === 'rest') hero = heroCard('Rest today', para('Your body needs a day to recover. ' + nextText('Your next workout is planned ', '.')) + para('If the pain is strong or does not go down, see a doctor or physio.'), redLink('#me', 'See how rested I am'));
     else if (st === 'pain') hero = heroCard('How is your pain today?', para('EasyFit makes your workout from this.', true), '<div style="padding:18px 18px 8px;border-radius:24px;background:var(--card)">' + H.pains.map(function (x) { return painSlider(x.area, x.score, P.AREAS[x.area]); }).join('') + '</div>' + redBtn('painToday', 'Show my workout'), '', 'var(--warn)');
-    else if (st === 'done' || all) hero = heroCard('Done for today', para(won() + 'Well done. Rest, drink water and sleep well. ' + nextText('Next: ', '.', true)), '<div style="display:flex;flex-direction:column;gap:8px">' + redLink('#me', 'See my muscles') + (logOn(iso()).length ? '<button type="button" data-act="shareLast" class="tap" style="height:52px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;' + GD + '">Share my workout</button>' : '') + '</div>') + (st === 'plan' ? '<div class="grp" style="margin:14px 14px 0">' + rowBtn('change', '', 'I want to do more', 'Stretching, cardio or another workout', IC.plus) + '</div>' : '');
+    else if (st === 'done' || all || free && logOn(iso()).length) hero = heroCard('Done for today', para(won() + 'Well done. Rest, drink water and sleep well. ' + nextText('Next: ', '.', true)), '<div style="display:flex;flex-direction:column;gap:8px">' + redLink('#me', 'See my muscles') + (logOn(iso()).length ? '<button type="button" data-act="shareLast" class="tap" style="height:52px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;' + GD + '">Share my workout</button>' : '') + '</div>') + (st === 'plan' ? '<div class="grp" style="margin:14px 14px 0">' + rowBtn('change', '', 'I want to do more', 'Stretching, cardio or another workout', IC.plus) + '</div>' : '');
+    else if (free) hero = restDay(t);
     else {
       p = WK ? runPlan() : todayPlan();
       if (p.few || !p.items.length) hero = heroCard('Not enough safe exercises', para(p.kind || p.own ? 'Nothing in ' + esc(p.name) + ' is safe or possible for you today. Pick something else.' : 'With your limits, EasyFit can’t make a good workout. Ask your physio for exercises you can do.', true), '<div style="display:flex;flex-direction:column;gap:8px">' + (p.edited ? redBtn('sugReset', 'Back to EasyFit’s suggestion') : redLink('#result', 'See my limits')) + whiteBtn('change', 'Something else') + '</div>', '', 'var(--warn)') + quickRow(p, t);
@@ -149,17 +150,24 @@
   function knob(on) { return '<span aria-hidden="true" style="width:52px;height:32px;flex:none;padding:3px;border-radius:999px;background:' + (on ? 'var(--brand)' : 'var(--line)') + '"><span class="knob" style="display:block;width:26px;height:26px;border-radius:50%;background:#FFFFFF;box-shadow:0 2px 5px rgba(0,0,0,.2);transform:translateX(' + (on ? 20 : 0) + 'px)"></span></span>'; }
   function wait2(h) { return h < 24 ? 'about ' + h + (h === 1 ? ' hour' : ' hours') : 'about ' + Math.round(h / 24) + (Math.round(h / 24) === 1 ? ' day' : ' days'); }
   // ---- Today ----
+  /** Nothing is planned today: say so, and show the next workout as the next one. */
+  function restDay(t) {
+    var p = planOf(t);
+    return heroCard('Rest day', para('Nothing is planned for ' + DAY_NAMES[P.weekday(iso())] + '.'), '<div style="position:relative;display:flex;flex-direction:column;gap:8px">' + redBtn('trainToday', 'Train today') + '<button type="button" data-act="go" data-arg="#stretch" class="tap" style="height:52px;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;' + GD + '">Easy stretching</button></div>',
+      '<div style="position:absolute;left:96px;top:0">' + rings(0, 0, 320, 210) + '</div><img class="bare" src="' + pic('child-pose', true) + '" alt="" style="position:absolute;right:-20px;top:12px;width:190px;height:190px;object-fit:contain">') +
+      '<div style="margin:22px 14px 0"><h2 class="h2" style="padding:0 6px">Your next workout</h2><div class="grp" style="margin-top:10px">' + rowBtn('seeDay', t.date, esc(titleOf(t)), big(dayText(t.date)) + ', ' + fmtT(t.t) + (p.items.length && !p.few ? ', about ' + p.mins + ' min' : ''), IC.cal) + '</div></div>';
+  }
   /** The big card: what, how long, and one button. */
   function dayCard(p, t, c) {
     var lead = p.items.filter(function (i) { return p.kind || P.strength(P.BY[i.id]); })[0] || p.items[0], run = !!WK, name = p.kind === 'cardio' ? P.BY[p.items[0].id].name : p.name, left = p.all ? p.all.length - p.items.length : 0;
     var fact = function (d, x) { return '<li style="display:flex;align-items:center;gap:9px;font-size:16px;line-height:21px;font-weight:600">' + icon(d, '#FFFFFF', 19, 2.1) + x + '</li>'; };
-    var when = t.pick ? 'Your pick for today' : t.none || run ? '' : t.today ? '<span id="soon">' + soon() + '</span>' : 'Planned for ' + DAY_NAMES[P.weekday(t.date)] + ', ' + fmtT(t.t);
+    var when = t.pick ? 'Your pick for today' : t.none || run ? '' : '<span id="soon">' + soon() + '</span>';
     return '<section aria-label="Your workout" style="position:relative;height:366px;margin:14px 14px 0;border-radius:36px;overflow:hidden;color:#FFFFFF;background:' + BLUE + '"><div style="position:absolute;left:96px;top:64px">' + rings(0, 0, 320, 210) + '</div>' +
       '<img class="bare" src="' + pic(lead.id, true) + '" alt="" style="position:absolute;right:-8px;top:78px;width:228px;height:228px;object-fit:contain">' +
       '<div style="position:absolute;left:22px;top:22px;width:252px"><p style="min-height:20px;font-size:15px;line-height:20px;font-weight:600;color:rgba(255,255,255,.92)">' + (run ? 'In progress' : when) + '</p><h2 style="margin-top:4px;font-size:' + (name.length > 15 ? '29px;line-height:33px' : '38px;line-height:41px') + ';font-weight:800;letter-spacing:-.025em;overflow-wrap:anywhere">' + esc(name) + '</h2></div>' +
       '<ul style="position:absolute;left:22px;bottom:94px;z-index:1;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px">' + fact(IC.clock, p.mins + ' min') + fact(p.kind === 'cardio' ? IC.heart : IC.list, p.kind === 'cardio' ? 'Easy pace' : p.items.length + (p.kind ? ' stretches' : p.items.length === 1 ? ' exercise' : ' exercises')) + fact(p.at === 'home' ? IC.home : IC.dumb, p.at === 'home' ? 'At home' : 'At the gym') + (left > 0 ? fact(IC.minus, left + ' left out today') : '') + '</ul>' +
       (run ? '' : '<button type="button" data-act="change" aria-label="More choices for today" class="tap icn" style="position:absolute;right:14px;top:14px;color:#FFFFFF;' + GD + '">' + icon(IC.more, '#FFFFFF', 24, 3.4) + '</button>') +
-      '<button type="button" data-act="startWk" class="tap" style="position:absolute;left:12px;right:12px;bottom:12px;height:62px;gap:10px;font-size:20px;' + RED + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + IC.play + '"></path></svg>' + (run ? 'Go on' : t.today ? 'Start' : 'Start today') + '</button></section>' +
+      '<button type="button" data-act="startWk" class="tap" style="position:absolute;left:12px;right:12px;bottom:12px;height:62px;gap:10px;font-size:20px;' + RED + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + IC.play + '"></path></svg>' + (run ? 'Go on' : 'Start') + '</button></section>' +
       (c.status === 'adapted' ? '<a href="#result" class="link" style="margin:4px 14px -6px;padding:0 8px">' + icon(IC.shield, 'var(--brandT)', 19, 2) + '<span style="margin-left:7px">Adapted to your check-up</span></a>' : '');
   }
   var FEEL = { great: ['Great', 'M8.300 13.500c.6 1.900 2 2.900 3.700 2.900s3.100-1 3.700-2.900zM9 9.300v.01M15 9.300v.01'], ok: ['OK', 'M9 14.500h6M9 9.300v.01M15 9.300v.01'], tired: ['Tired', 'M8.700 15.800c.8-1.300 1.900-1.900 3.300-1.900s2.500.600 3.300 1.900M8 9.600h2.200M13.800 9.600H16'] };
@@ -2171,6 +2179,8 @@
     earlyNo: function () { SCH.early = null; saveSch(); },
     // Schedule
     week: function (a) { S.wk = Math.max(0, Math.min(4, (S.wk || 0) + +a)); },
+    // A rest day, but they want to train: the next workout, as their pick for today.
+    trainToday: function () { var t = session(); if (t.today) return; X = { date: iso(), add: [], pick: { k: t.k, id: t.id, act: t.act, mins: t.mins, kind: t.kind, name: t.name } }; write('extra', X); render(false); scr().querySelector('.noscroll').scrollTop = 0; return true; },
     busyOpen: function () { openSheet('busy'); return true; },
     seeDay: function (a) { openSheet('see', { date: a }); return true; },
     openDay: function (a) { openSheet('day', { date: a, list: P.listOn(SCH, a) }); return true; },
