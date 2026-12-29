@@ -636,7 +636,9 @@
     return a && !EasyMoves.ALL[c.id].loop ? a : null;
   }
   function wordHtml() {
-    var a = wordNow(), p = WK && WK.tm && WK.tm.p; if (!a) return '';
+    var a = wordNow(), p = WK && WK.tm && WK.tm.p, it = WK && WK.items[WK.i], k = it ? nextRow(it) : -1, nx = WK && WK.items[WK.i + 1];
+    if (!a && WK && !WK.hurt && !WK.kind && WK.tm && WK.tm.k === 'rest') return '<b>' + (p ? 'Rest paused' : 'Rest') + '</b>' + (k >= 0 ? 'Then ' + rowName(it, k).toLowerCase() : nx ? 'Then ' + nameOf(nx.id).toLowerCase() : '');
+    if (!a) return '';
     return '<b' + (a.word.length > 14 || a.over ? ' class="long"' : '') + '>' + (p ? 'Paused' : a.word) + '</b>' + (a.rep && !a.over ? 'Rep ' + a.rep + (a.of ? ' of ' + a.of : '') + (a.side ? ', ' + a.side : '') : '');
   }
   var C3 = { at: Date.now(), id: '', ex: '', no: '', tries: 0 }; // no: the exercise where the 3D stopped
@@ -684,7 +686,7 @@
     return '<button type="button" data-act="' + b + '"' + (TB[b][1] ? ' aria-label="' + TB[b][1] + '"' : '') + ' class="tap" style="flex:' + (wide ? 2 : 1) + ' 1 0;min-width:0;height:' + h + 'px;padding:0 4px;font-size:17px;' + (main ? RED : 'border:0;border-radius:999px;font-weight:700;' + (white ? 'color:#0F1220;background:#FFFFFF' : 'color:#FFFFFF;background:var(--barB)')) + '">' + TB[b][0] + '</button>';
   }
   function ringSvg(px, part) {
-    return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="41" fill="none" stroke="var(--barB)" stroke-width="7"></circle><circle id="ring" class="ring" cx="46" cy="46" r="41" fill="none" stroke="#FFC21A" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + RING + '" stroke-dashoffset="' + ringOffset(part) + '" transform="rotate(-90 46 46)"></circle></svg>';
+    return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 92 92" aria-hidden="true" style="flex:none"><circle cx="46" cy="46" r="41" fill="none" stroke="var(--barB)" stroke-width="7"></circle><circle id="ring" class="ring" cx="46" cy="46" r="41" fill="none" stroke="var(--ringC,#FFC21A)" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + RING + '" stroke-dashoffset="' + ringOffset(part) + '" transform="rotate(-90 46 46)"></circle></svg>';
   }
   function setText(id, t) { var el = document.getElementById(id); if (el && el.textContent !== t) el.textContent = t; }
 
@@ -879,9 +881,25 @@
     if (a.over && !t.rung) { t.rung = 1; saveWK(); tone(660, .12, .5); if (say) say.textContent = a.of + ' reps. Tap Done when you finish.'; }
     else if (say && a.rep % 5 === 0 && !a.over && say.textContent !== 'Rep ' + a.rep) say.textContent = 'Rep ' + a.rep;
   }
+  /**
+   * The timer of the workout: always what is left. A set of reps has no fixed end, so it counts down at the pace of the 3D person:
+   * 6 seconds for a rep, 8 when slow. cap: the small word in the circle. rest: blue, so a rest never looks like a set.
+   */
+  function nowView(w, n) {
+    var v = T.view(w, n, nameOf), t = w.tm, it = w.items[w.i], k = nextRow(it), a = null, ran;
+    v.cap = !t ? '' : t.k === 'rest' ? 'rest' : t.k === 'ready' ? '' : t.len ? 'left' : 'so far'; v.rest = !!t && t.k === 'rest';
+    if (v.rest && !t.p && k >= 0) v.line = 'Rest, then ' + rowName(it, k).toLowerCase();
+    if (it.mins || it.secs || w.hurt || k < 0 || !window.EasyMoves) return v;
+    if (!t) { a = EasyMoves.at(it.id, { mode: 'set', ms: 0, reps: +it.rows[k].reps || 0, slow: slowOn() }); if (a.left) v.cap = 'about ' + T.fmt(a.left / 1000); return v; }
+    if (t.k !== 'set' || !(a = wordNow()) || !a.of) return v;
+    ran = T.ran(t, T.whole(w, n)); v.big = T.fmt(Math.ceil(a.left / 1000)); v.cap = 'left'; v.part = a.left / (a.left + ran || 1);
+    if (!t.p) v.line = a.over ? 'Finished? Tap Done' : v.line + ', rep ' + a.rep + ' of ' + a.of + (a.side ? ' ' + a.side : '');
+    return v;
+  }
+  function clockSize(big) { return (big.length > 6 ? 19 : big.length > 4 ? 23 : 30) + 'px'; }
   function paintTime(n) {
-    var it = WK.items[WK.i], t = WK.tm, v = T.view(WK, n, nameOf), im, src;
-    setText('clock', v.big); setText('times', times()); setText('wkT', wkTime()); if (WK.kind) setText('phase', playText(WK));
+    var it = WK.items[WK.i], t = WK.tm, v = nowView(WK, n), im, src, el = document.getElementById('clock');
+    setText('clock', v.big); if (el && !WK.kind) { el.style.fontSize = clockSize(v.big); setText('cap', v.cap); if (t && t.k === 'set' && !t.away) setText('restLabel', v.line); } setText('times', times()); setText('wkT', wkTime()); if (WK.kind) setText('phase', playText(WK));
     var ring = document.getElementById('ring'); if (ring) ring.setAttribute('stroke-dashoffset', ringOffset(v.part));
     paintWord(n); saySoon(t, n);
     if (t && t.k === 'ready') tock(t, T.whole(WK, n));
@@ -951,11 +969,11 @@
         redBtn('hurtSkip', 'Skip it') + (alt ? whiteBtn('hurtSwap', 'Do ' + P.BY[alt].name.toLowerCase() + ' instead', alt) : '') + whiteBtn('hurtEnd', 'End my workout') + '<button type="button" data-act="hurtNo" class="tap" style="min-height:44px;border:0;background:none;font-size:16px;font-weight:600;text-decoration:underline">I tapped this by mistake</button></section>';
     } else if (w.kind) main = player(w);
     else {
-      var v = T.view(w, Date.now(), nameOf), h = esc(hint(it, all));
+      var v = nowView(w, Date.now()), h = esc(hint(it, all));
       main = c3Box(it.id, 'margin:0 -14px') + '<div aria-hidden="true" id="word" class="word">' + wordHtml() + '</div><span id="sayRep" class="sr" aria-live="polite"></span><div data-key="' + it.id + w.i + '" style="flex:none"><div style="min-height:46px;display:flex;align-items:center;gap:8px;padding:0 0 0 6px"><h1 style="flex:1;min-width:0;font-size:' + (e.name.length > 20 ? '22px;line-height:26px' : '27px;line-height:32px') + ';font-weight:800;letter-spacing:-.025em">' + e.name + '</h1><button type="button" data-act="exOpt" aria-label="How to do it, notes, swap and more" class="tap icn" style="width:50px;background:var(--glass)">' + icon(IC.more, 'var(--ink)', 24, 3.4) + '</button></div>' +
         '<div style="height:36px;padding:0 6px;display:flex;align-items:center;gap:10px;font-size:15px;line-height:20px;white-space:nowrap"><button type="button" data-act="allSets" aria-label="' + (all ? 'All sets done' : rowName(it, cur)) + '. See all sets" class="tap hit" style="flex:none;padding:0;border:0;background:none;display:flex;align-items:center;gap:3px;font-weight:700;color:var(--brandT)">' + (it.mins ? 'Details' : all ? 'All sets done' : rowName(it, cur)) + icon(IC.right, 'var(--brandT)', 15, 2.8) + '</button><span id="hint" style="min-width:0;flex:1;text-align:right;overflow:hidden;text-overflow:ellipsis;font-weight:500;color:var(--soft)">' + h + '</span></div>' + setNow(it) + (S.hit[it.id] ? '<div style="padding:8px 6px 0">' + limitNote(it.id, S.hit[it.id]) + '</div>' : '') + '<div style="height:12px"></div></div>';
-      bar = '<div role="timer" aria-live="off" aria-label="Timer" style="position:absolute;left:10px;right:10px;bottom:10px;height:112px;padding:0 14px 0 10px;border-radius:40px;display:flex;align-items:center;gap:12px;background:var(--bar);color:#FFFFFF;box-shadow:0 14px 34px rgba(15,18,32,.3)">' +
-        '<div style="position:relative;width:94px;height:94px;flex:none;display:flex;align-items:center;justify-content:center"><div style="position:absolute;inset:0">' + ringSvg(94, v.part) + '</div><div id="clock" style="font-family:var(--round);font-size:' + (v.big.length > 6 ? 19 : v.big.length > 4 ? 23 : 30) + 'px;line-height:32px;font-weight:800;letter-spacing:-.02em">' + v.big + '</div></div>' +
+      bar = '<div role="timer" aria-live="off" aria-label="Timer" style="position:absolute;left:10px;right:10px;bottom:10px;height:112px;padding:0 14px 0 10px;border-radius:40px;display:flex;align-items:center;gap:12px;' + (v.rest ? '--barB:rgba(255,255,255,.24);--ringC:#FFFFFF;background:var(--brand)' : 'background:var(--bar)') + ';color:#FFFFFF;box-shadow:0 14px 34px rgba(15,18,32,.3)">' +
+        '<div style="position:relative;width:94px;height:94px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center"><div style="position:absolute;inset:0">' + ringSvg(94, v.part) + '</div><div id="clock" style="font-family:var(--round);font-size:' + clockSize(v.big) + ';line-height:30px;font-weight:800;letter-spacing:-.02em">' + v.big + '</div><div id="cap" style="font-size:12px;line-height:14px;font-weight:700;color:rgba(255,255,255,.82)">' + v.cap + '</div></div>' +
         '<div style="flex:1;min-width:0"><p id="restLabel" style="padding:0 4px 7px;font-size:' + (v.line.length > 34 ? '14px;line-height:17px' : '16px;line-height:20px') + ';font-weight:700">' + v.line + '</p><div style="display:flex;gap:6px">' + v.btns.map(function (b) { return timerBtn(b, 54); }).join('') + '</div></div></div>';
     }
     return '<div class="scr" style="background:var(--sky)">' +

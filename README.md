@@ -65,7 +65,7 @@ It keeps start times and never counts ticks, so a locked phone, midnight or summ
 
 ## The 3D person
 
-A 3D person does the exercise on the workout page, in cardio and stretching sessions and on the "How to" page. The movement comes from the timer (`timer.js`), so it is always in step, also after the phone was locked. One rep is 6 seconds: 2 for the effort, 1 hold, 3 slowly back. "Slower" makes it 8 seconds. It never ends a set.
+A 3D person does the exercise on the workout page, in cardio and stretching sessions and on the "How to" page. The movement comes from the timer (`timer.js`), so it is always in step, also after the phone was locked. One rep is 6 seconds: 2 for the effort, 1 hold, 3 slowly back. "Slower" makes it 8 seconds. It never ends a set. The timer always shows what is left: in a set of reps it counts down at this pace (8 reps are 48 seconds), then says "Finished? Tap Done". A rest is blue and counts down to the next set.
 
 - `moves.js`: the 58 movements as data: where the hips, hands and feet are at the start and the finish, the machines, and what happens at each second. Written from the steps in `plan.js`, not from the pictures. **A physiotherapist has not checked them yet.**
 - Walking, running and the arms of the jumping jacks are recorded from real people: the free [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu) (clips 35_01, 35_17 and 14_06), averaged, made the same on both sides and fitted to our person (`FLOW` in `moves.js`). It was created with funding from NSF EIA-0196217. Keep this credit.

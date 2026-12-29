@@ -92,6 +92,14 @@ test('one rep: 2 seconds effort, 1 hold, 3 slowly back, and 8 seconds when slow'
   assert.deepEqual([0, 3000, 4000].map((t) => M.at('chair-squat', { mode: 'set', ms: t, reps: 8 }).word), ['Slowly down', 'Hold', 'Stand up']);
 });
 
+test('the time left in a set of reps, at the speed of the person', () => {
+  const left = (x, ms, o) => M.at(x, { mode: 'set', ms, reps: 8, ...o }).left / 1000;
+  assert.deepEqual([0, 17000, 47000, 48000, 90000].map((t) => left('leg-press', t)), [48, 31, 1, 0, 0]);
+  assert.equal(left('leg-press', 0, { slow: true }), 64); assert.equal(left('clamshell', 0), 96); // left and right
+  assert.equal(left('leg-press', 14000, { slow: true, from: { ms: 14000, n: 2 } }), 48); // slower from rep 3
+  assert.equal(left('leg-press', 5000, { reps: 0 }), 0); assert.equal(M.at('leg-press', { mode: 'show', ms: 5000, reps: 8 }).left, 0);
+});
+
 test('left and right', () => {
   const at = (x, ms, o) => M.at(x, { mode: 'set', ms, reps: 8, ...o });
   assert.deepEqual([at('clamshell', 0).side, at('clamshell', 48000).side, at('clamshell', 48000).rep, !!at('clamshell', 95999).over, !!at('clamshell', 96000).over], ['left', 'right', 1, false, true]);

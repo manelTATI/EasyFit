@@ -377,7 +377,7 @@ globalThis.EasyMoves = (function (E) {
   // ---- The timer moves the person ----
   var EFFORT = { 6: [2, 1, 3], 8: [3, 1, 4] }, SHOW = [1.7, 0.7, 2.6];
   /**
-   * What the person does at this moment: { u, right, word, rep, of, over }. It is always the same for the same moment.
+   * What the person does at this moment: { u, right, word, rep, of, over, left: milliseconds until the last rep at this speed }. It is always the same for the same moment.
    * s: { mode: 'show' | 'ready' | 'set' | 'rest', ms: milliseconds, len, reps, slow, right, left: ms until the rest ends,
    *      both: left and right in one timer, from: { ms, n } the speed changed there, after n reps }.
    */
@@ -399,10 +399,10 @@ globalThis.EasyMoves = (function (E) {
     if (s.mode === 'show') T = m.hold ? T : SHOW;
     var parts = m.down ? [T[2], T[1], T[0]] : T, all = T[0] + T[1] + T[2], two = m.sides || m.alt, reps = (s.reps || 0) * (two ? 2 : 1), from = s.mode === 'set' && s.from || { ms: 0, n: 0 };
     x = Math.max(0, ms - from.ms) / 1000; n = Math.floor(x / all); r = x - n * all; n += from.n;
-    if (s.mode === 'set' && reps && n >= reps) return { u: 0, right: !!m.sides, word: 'Tap Done when you finish', rep: s.reps, of: s.reps, n: reps, over: true };
+    if (s.mode === 'set' && reps && n >= reps) return { u: 0, right: !!m.sides, word: 'Tap Done when you finish', rep: s.reps, of: s.reps, n: reps, over: true, left: 0 };
     u = r < parts[0] ? (m.down ? control : effort)(r / parts[0]) : r < parts[0] + parts[1] ? 1 : 1 - (m.down ? effort : control)((r - parts[0] - parts[1]) / parts[2]);
     var second = m.sides && (s.mode === 'show' ? n % 4 > 1 : !!s.reps && n >= s.reps);
-    return { u: u, right: !!(m.alt ? n % 2 : second), word: r < parts[0] ? w[0] : r < parts[0] + parts[1] ? w[1] : w[2], rep: s.mode === 'set' ? (m.sides && s.reps ? n % s.reps : m.alt ? Math.floor(n / 2) : n) + 1 : 0, of: s.reps || 0, n: n, side: two && s.mode === 'set' ? ((m.alt ? n % 2 : second) ? 'right' : 'left') : '' };
+    return { u: u, right: !!(m.alt ? n % 2 : second), word: r < parts[0] ? w[0] : r < parts[0] + parts[1] ? w[1] : w[2], rep: s.mode === 'set' ? (m.sides && s.reps ? n % s.reps : m.alt ? Math.floor(n / 2) : n) + 1 : 0, of: s.reps || 0, n: n, left: s.mode === 'set' && reps ? Math.max(0, ((reps - from.n) * all - x) * 1000) : 0, side: two && s.mode === 'set' ? ((m.alt ? n % 2 : second) ? 'right' : 'left') : '' };
   }
   /** Rounds of a cardio movement until now: slower in the first and the last minute. */
   function turns(m, ms, len, show) {
