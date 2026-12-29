@@ -70,6 +70,9 @@ globalThis.EasyBody = (function () {
     return { J: add(add(A, n, x), p, h), T: add(A, n, l), hinge: norm(cross(p, n)), miss: miss };
   }
 
+  /** The hinge of a joint: from the bend, and for a straight arm or leg from where the joint looks. In between a bit of both, so nothing jumps. */
+  function hingeOf(bent, look) { var l = len(bent), k = Math.max(0, Math.min(1, (l - 0.03) / 0.25)); k = k * k * (3 - 2 * k); return norm(k === 0 ? look : k === 1 ? bent : add(mix([0, 0, 0], norm(look), 1 - k), norm(bent), k)); }
+
   /**
    * Bones for a position. Gives { q: turn of each bone, p: place of each bone, miss: how far a hand or foot is from where it should be }.
    * hips [x, y, z] (the middle between the hip joints), turn [forward, side, turn], back and head [forward, side, turn] in degrees,
@@ -104,7 +107,7 @@ globalThis.EasyBody = (function () {
       dir = a.fingers ? norm(world(a.fingers)) : null;
       // The wrist is where the grip and the hand put it; the hand can follow the forearm, so look a few times.
       for (k = 0, w = T || goal; k < (goal ? 6 : 1); k++) {
-        if (a.up) { var uu = world(norm(a.up)), ff = world(norm(a.fore)), hg = cross(uu, ff); r = { J: add(S, uu, M.arm[0]), T: T, hinge: norm(len(hg) > 0.05 ? hg : cross(flat(pole, uu), uu)), miss: 0 }; }
+        if (a.up) { var uu = world(norm(a.up)), ff = world(norm(a.fore)), hg = cross(uu, ff); r = { J: add(S, uu, M.arm[0]), T: T, hinge: hingeOf(hg, cross(flat(pole, uu), uu)), miss: 0 }; }
         else r = ik(S, w, M.arm[0], M.arm[1], pole);
         var fore = norm(sub(r.T, r.J)), hand = dir || fore; if (a.bent) hand = norm(add(fore, world(a.bent), 1));
         palm = a.palm === 'flex' ? cross(r.hinge, fore) : a.palm === 'ext' ? cross(fore, r.hinge) : world(a.palm || [0, -1, 0]); if (len(flat(palm, hand)) < 0.05) palm = add(palm, r.hinge, 0.3);
@@ -135,7 +138,7 @@ globalThis.EasyBody = (function () {
       // at: the floor under the ankle when the foot is flat. up: degrees of the heel off the floor, on the ball of the foot.
       if (f.thigh) { // straight from the directions of the thigh and the shin
         var t1 = norm(f.thigh), t2 = norm(f.shin), hh = cross(t1, t2), kn = f.knee || [0, 0, 1]; r = { J: add(H, t1, M.leg[0]), miss: 0 }; r.T = add(r.J, t2, M.leg[1]);
-        r.hinge = norm(len(hh) > 0.08 ? hh : cross(flat(kn, t1), t1));
+        r.hinge = hingeOf(hh, cross(flat(kn, t1), t1));
       } else {
       A = f.ankle || add(f.at, rot(Q0, [0, M.heel, 0]));
       if (f.up) { var ball = add(A, rot(Q0, M.ball)); ball = add(ball, rot(Q0, [0, -M.foot[1] - M.ball[1] + 0.02, 0])); Q0 = mul(turn(rot(Q0, cross([0, 1, 0], M.toe)), f.up), Q0); A = add(ball, rot(Q0, [-M.ball[0], M.foot[1] - 0.02, -M.ball[2]])); }
@@ -145,10 +148,10 @@ globalThis.EasyBody = (function () {
       up = norm(sub(r.J, H)); low1 = norm(sub(r.T, r.J));
       // A knee has its hinge across the body: the front of the shin follows the knee.
       Qu = frame(M.thigh, M.knee, up, r.hinge); Qf = frame(M.shin, M.knee, low1, r.hinge); Qsw = mul(aim(rot(Qh, M.thigh), up), Qh);
-      set('upperleg01.' + s, slerp(Qsw, Qu, 0.6), H); if (f.follow) Q0 = mul(turn(r.hinge, f.follow === true ? 0 : f.follow), Qf); set('upperleg02.' + s, Qu, add(H, up, len(sub(B.at('upperleg02.' + s), M.h))));
+      set('upperleg01.' + s, slerp(Qsw, Qu, 0.6), H); if (f.follow != null) Q0 = mul(turn(r.hinge, f.follow === true ? 0 : f.follow), Qf); set('upperleg02.' + s, Qu, add(H, up, len(sub(B.at('upperleg02.' + s), M.h))));
       set('lowerleg01.' + s, Qf, r.J); set('lowerleg02.' + s, slerp(Qf, mul(aim(rot(Q0, M.shin), low1), Q0), 0.4), add(r.J, low1, len(sub(B.at('lowerleg02.' + s), B.at('lowerleg01.' + s)))));
       set('foot.' + s, Q0, r.T);
-      set('toe1-1.' + s, f.up ? mul(turn(rot(Q0, cross([0, 1, 0], M.toe)), -f.up * 0.9), Q0) : Q0, add(r.T, rot(Q0, M.ball)));
+      set('toe1-1.' + s, f.up || f.curl ? mul(turn(rot(Q0, cross([0, 1, 0], M.toe)), -(f.curl || f.up * 0.9)), Q0) : Q0, add(r.T, rot(Q0, M.ball)));
     }
     return { q: q, p: p, miss: miss };
   }

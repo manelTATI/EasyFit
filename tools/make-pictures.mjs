@@ -12,7 +12,7 @@ import { join, normalize } from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), only = process.argv.slice(2);
 const TYPE = { html: 'text/html', js: 'text/javascript', bin: 'application/octet-stream' };
-const page = '<!doctype html><style>body{margin:0}#v{width:440px;height:440px;position:relative}</style><div id="v"></div>' + ['plan', 'body3d', 'moves', 'coach3d'].map((f) => `<script src="/${f}.js"></script>`).join('');
+const page = '<!doctype html><style>body{margin:0}#v{width:440px;height:440px;position:relative}</style><div id="v"></div>' + ['plan', 'plus', 'body3d', 'moves', 'coach3d'].map((f) => `<script src="/${f}.js"></script>`).join('');
 const server = createServer(async (q, a) => {
   const f = normalize(decodeURIComponent(q.url.split('?')[0]));
   if (f === '/') return a.writeHead(200, { 'content-type': TYPE.html }).end(page);
@@ -27,7 +27,7 @@ await p.evaluate(async () => { await EasyCoach3D.load(); EasyCoach3D.mount(docum
 const all = await p.evaluate(() => EasyPlan.EX.map((e) => ({ id: e.id, one: !!e.one, loop: !!EasyMoves.ALL[e.id].loop })));
 let n = 0;
 for (const e of all.filter((x) => !only.length || only.includes(x.id))) {
-  for (const [end, u] of e.one ? [['start', e.loop ? 0.3 : 1]] : [['start', e.loop ? 0.05 : 0], ['finish', e.loop ? 0.5 : 1]]) {
+  for (const [end, u] of e.one ? [['start', e.id === 'march' ? 0.25 : e.loop ? 0.02 : 1]] : [['start', e.loop ? 0.05 : 0], ['finish', e.loop ? 0.5 : 1]]) {
     const data = await p.evaluate(([id, k]) => {
       EasyCoach3D.still(id, k, false, 0); EasyCoach3D.still(id, k, false, 0); return EasyCoach3D.view.r.domElement.toDataURL('image/webp', 0.82);
     }, [e.id, u]);

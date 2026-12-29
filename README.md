@@ -67,13 +67,15 @@ It keeps start times and never counts ticks, so a locked phone, midnight or summ
 
 A 3D person does the exercise on the workout page, in cardio and stretching sessions and on the "How to" page. The movement comes from the timer (`timer.js`), so it is always in step, also after the phone was locked. One rep is 6 seconds: 2 for the effort, 1 hold, 3 slowly back. "Slower" makes it 8 seconds. It never ends a set.
 
-- `moves.js`: the 58 movements as data: where the hips, hands and feet are at the start and the finish, the equipment, and what happens at each second. Written from the steps in `plan.js`, not from the pictures. **A physiotherapist has not checked them yet.**
+- `moves.js`: the 58 movements as data: where the hips, hands and feet are at the start and the finish, the machines, and what happens at each second. Written from the steps in `plan.js`, not from the pictures. **A physiotherapist has not checked them yet.**
+- Walking, running and the arms of the jumping jacks are recorded from real people: the free [CMU Graphics Lab Motion Capture Database](http://mocap.cs.cmu.edu) (clips 35_01, 35_17 and 14_06), averaged, made the same on both sides and fitted to our person (`FLOW` in `moves.js`). It was created with funding from NSF EIA-0196217. Keep this credit.
+- The working muscles light up in orange, from `WORK` in `plus.js`. A stretch shows in blue what it stretches, from `FEEL` in `moves.js`.
 - `body3d.js`: works out the arms and legs from that, so feet stay on the floor and hands on the handles.
-- `coach3d.js`: draws it. The page loads these files only when it needs them, and `sw.js` saves them for offline use after the app itself (0.8 MB).
+- `coach3d.js`: draws the person and the machines: weights go up, belts run and wheels turn with the movement. Up to 60 pictures a second; a slow phone gets half. The page loads these files only when it needs them, and `sw.js` saves them for offline use after the app itself (0.8 MB).
 - No WebGL, a failed download, or "Reduce Motion": the start and finish pictures are shown instead.
 - `tests/look/all.html` shows all 58 at the start, middle and finish. It is not part of the app. Serve the folder (for example `npx serve`) and open it after each change in `moves.js`.
 
-The person (`vendor/person.bin`) comes from the [MakeHuman](https://static.makehumancommunity.org/about/license.html) core body, skeleton and weights, license CC0. The clothes, shoes, hair and face colors are made by `tools/make-person.mjs`; the first lines of that file say which MakeHuman files it needs. Drawing uses [three.js](https://threejs.org) 0.185.0, license MIT. Only the needed parts are in `vendor/three-easyfit.js`, made once with:
+The person (`vendor/person.bin`) comes from the [MakeHuman](https://static.makehumancommunity.org/about/license.html) core body, skeleton and weights, license CC0. The shorts, the shoes, the smooth head without a face and the places of the muscles are made by `tools/make-person.mjs`; the first lines of that file say which MakeHuman files it needs. Drawing uses [three.js](https://threejs.org) 0.185.0, license MIT. Only the needed parts are in `vendor/three-easyfit.js`, made once with:
 
 ```
 npm install --no-save three@0.185.0 esbuild@0.28.2
