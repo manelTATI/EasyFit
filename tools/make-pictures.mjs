@@ -11,8 +11,6 @@ import { fileURLToPath } from 'node:url';
 import { join, normalize } from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), only = process.argv.slice(2);
-// Wide machines: a little further away, so nothing is cut at the edge.
-const FAR = { walk: 0.84, 'incline-walk': 0.9, run: 0.86, stairs: 0.8, elliptical: 0.9, rowing: 0.84, 'leg-press': 0.88 };
 const TYPE = { html: 'text/html', js: 'text/javascript', bin: 'application/octet-stream' };
 const page = '<!doctype html><style>body{margin:0}#v{width:440px;height:440px;position:relative}</style><div id="v"></div>' + ['plan', 'body3d', 'moves', 'coach3d'].map((f) => `<script src="/${f}.js"></script>`).join('');
 const server = createServer(async (q, a) => {
@@ -30,10 +28,9 @@ const all = await p.evaluate(() => EasyPlan.EX.map((e) => ({ id: e.id, one: !!e.
 let n = 0;
 for (const e of all.filter((x) => !only.length || only.includes(x.id))) {
   for (const [end, u] of e.one ? [['start', e.loop ? 0.3 : 1]] : [['start', e.loop ? 0.05 : 0], ['finish', e.loop ? 0.5 : 1]]) {
-    const data = await p.evaluate(([id, k, zoom]) => {
-      const v = EasyCoach3D.view; v.cam.zoom = zoom; v.cam.updateProjectionMatrix();
-      EasyCoach3D.still(id, k, false, 0); EasyCoach3D.still(id, k, false, 0); return v.r.domElement.toDataURL('image/webp', 0.82);
-    }, [e.id, u, FAR[e.id] || 1]);
+    const data = await p.evaluate(([id, k]) => {
+      EasyCoach3D.still(id, k, false, 0); EasyCoach3D.still(id, k, false, 0); return EasyCoach3D.view.r.domElement.toDataURL('image/webp', 0.82);
+    }, [e.id, u]);
     await writeFile(join(root, 'img/ex', `${e.id}-${end}.webp`), Buffer.from(data.split(',')[1], 'base64')); n++;
   }
 }

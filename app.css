@@ -79,7 +79,9 @@ img[src*="img/ex/"]{background:var(--pic)}img.exi,img.bare{background:none}
 .c3{position:relative;flex:1 0 170px;min-height:170px}.c3>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .35s}.c3>canvas{opacity:0;transition:opacity .35s}.c3.live>canvas{opacity:1}.c3.live>img{opacity:0}.c3.live~.pose2,.c3.live .pose2,.c3.wait .pose2{display:none!important}
 .word{position:absolute;left:18px;top:0;z-index:1;pointer-events:none;font-size:15px;line-height:20px;font-weight:700;color:var(--soft)}.word b{display:block;max-width:200px;font-size:27px;line-height:31px;font-weight:800;letter-spacing:-.02em;color:var(--brandT)}.word b.long{font-size:20px;line-height:24px}
 /* The muscle body (muscles3d.js) */
-.m3{position:absolute;inset:0}.m3>canvas{opacity:0;transition:opacity .35s}.m3.live>canvas{opacity:1}.m3>img{position:absolute;left:50%;top:18px;height:calc(100% - 74px);transform:translateX(-50%);transition:opacity .35s}.m3.live>img{opacity:0}
+.m3{position:absolute;inset:0}.m3>canvas{opacity:0;transition:opacity .35s}.m3.live>canvas{opacity:1}.m3>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .35s}.m3.live>img{opacity:0}
+/* The colors and Front/Back only mean something on the 3D body, not on the picture that waits for it. */
+.m3:not(.live)~ul,.m3:not(.live)~div{visibility:hidden}
 
 /* ---- Motion: only transform and opacity ---- */
 .tap{transition:transform .3s cubic-bezier(.34,1.4,.64,1),background-color .2s,color .2s;cursor:pointer;-webkit-tap-highlight-color:transparent}

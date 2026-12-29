@@ -192,8 +192,10 @@ globalThis.EasyCoach3D = (function () {
     [['spine01', 1], ['spine02', 1], ['spine03', 0.5]].forEach(function (s) { var k = 1 + (air - 1) * s[1]; V.p.bones[B.id[s[0]]].scale.set(k, 1, 1 + (k - 1) * 2); });
     V.p.root.updateMatrixWorld(true);
   }
+  // Wide machines: a little further away, so the machine is not cut at the edge.
+  var FAR = { walk: 1.19, 'incline-walk': 1.12, run: 1.16, stairs: 1.25, elliptical: 1.12, rowing: 1.19, 'leg-press': 1.13 };
   function camera(id, right, now) {
-    var c = look(id, right, yawOf(id, right) + V.turn, pitchOf(id)), o = V.camAt, k;
+    var c = look(id, right, yawOf(id, right) + V.turn, pitchOf(id)), o = V.camAt, k; c.d *= FAR[id] || 1;
     if (V.camFor !== id + right) { V.camFor = id + right; V.camFrom = o; V.camSince = now; }
     if (V.camFrom) { k = (now - V.camSince) / BLEND; if (k >= 1) V.camFrom = null; else { k = k * k * (3 - 2 * k); c = { at: E.mix(V.camFrom.at, c.at, k), back: E.norm(E.mix(V.camFrom.back, c.back, k)), d: V.camFrom.d + (c.d - V.camFrom.d) * k }; } V.dirty = true; }
     V.camAt = c; var p = E.add(c.at, c.back, c.d); V.cam.position.set(p[0], p[1], p[2]); V.cam.lookAt(c.at[0], c.at[1], c.at[2]);

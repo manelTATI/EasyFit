@@ -37,7 +37,7 @@ unlocks an exercise, and a physiotherapist or trainer has not checked it. The vo
 
 The muscle body is `vendor/body.bin`, made by `tools/make-body.py` from **BodyParts3D, © The Database Center for Life Science**, license
 [CC BY-SA 2.1 Japan](https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en). The credit in Settings must stay, and a changed `body.bin` keeps the same license.
-`muscles3d.js` draws it. Without WebGL a picture is shown instead.
+`muscles3d.js` draws it. Without WebGL a picture (`img/body-rest.webp`, made with `EasyMuscles.picture`) is shown instead.
 
 ## Home, cardio and stretching
 
