@@ -128,7 +128,7 @@ answers in it, so keep it private.
 
 ## Offline
 
-After the first visit, the whole app is saved on the phone (`sw.js`), so it opens fast and works without internet.
+After the first visit, the whole app is saved on the phone (`sw.js`), so it opens fast and works without internet. When a new version is online, the phone gets it a few seconds after the app opens or comes back, and EasyFit opens again by itself with it, never in the middle of a set.
 Only the login and the AI coach need internet. After changing `index.html`, `app.css`, a `.js` file or a picture, run
 `npm run stamp`, or phones keep the old version. `npm test` fails if you forget. A phone shows a new version the
 second time it is opened.

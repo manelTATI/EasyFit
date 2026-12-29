@@ -2505,6 +2505,20 @@
     var o = A.saved(), who = function (x) { return x.session ? x.session.email : x.localOnly ? 'phone' : ''; };
     if (who(o) !== who(AUTH)) location.reload();
   });
+  // A new version is on the phone: open it at a moment when nothing gets lost.
+  var FRESH = { yes: false, at: Date.now() };
+  function freshen() {
+    if (!FRESH.yes || SH || WK && WK.tm || !/^(today|train|me|login)$/.test(current) || [].some.call(view.querySelectorAll('input'), function (i) { return i.value && !/^(range|checkbox|radio|hidden)$/.test(i.type); }) || writes(document.activeElement)) return;
+    FRESH.yes = false; location.reload();
+  }
+  if (/^\?v=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+  window.addEventListener('hashchange', function () { setTimeout(freshen, 900); }); // after the page has moved in
+  // From the Home Screen the app often stays open for days: look for a new version when it comes back, every 10 minutes at most.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !('serviceWorker' in navigator)) return;
+    freshen(); if (Date.now() - FRESH.at > 600000) { FRESH.at = Date.now(); navigator.serviceWorker.getRegistration().then(function (r) { if (r) return r.update(); }).catch(function () {}); }
+  });
+  try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data !== 'new') return; if (e.source) e.source.postMessage('mine'); FRESH.yes = true; freshen(); }); } catch (e) {}
   try { if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); navigator.serviceWorker.ready.then(function (r) { setTimeout(function () { if (r.active) r.active.postMessage('later'); }, 4000); }); } } catch (e) {}
   window.addEventListener('hashchange', function () { emailLink(); render(true); });
   loop();

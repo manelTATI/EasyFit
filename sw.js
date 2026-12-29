@@ -1,17 +1,17 @@
 // EasyFit service worker. It keeps the whole app on the phone, so it opens fast and works offline,
 // and it opens the app when you tap a reminder.
 // VERSION is made from the files below. After any change to them run: npm run stamp (npm test checks it).
-const VERSION = '087712ebf8';
+const VERSION = '4266b8e5a7';
 const CACHE = 'easyfit-' + VERSION;
 // Pictures of the exercises: two for most of them, one for the others.
 const EX = ['chest-press', 'chest-fly', 'wall-push-up', 'lat-pulldown', 'seated-row', 'supported-row', 'band-row', 'shoulder-press', 'rear-fly', 'band-rotation', 'biceps-curl', 'triceps-pushdown', 'leg-press', 'leg-extension', 'leg-curl', 'hip-abduction', 'glute-bridge', 'clamshell', 'seated-calf', 'calf-raise', 'pallof-press', 'dead-bug', 'bird-dog', 'incline-push-up', 'knee-push-up', 'chair-squat', 'step-up', 'side-leg-lift', 'standing-leg-lift', 'band-pull-apart', 'db-floor-press', 'db-row', 'db-curl', 'db-side-raise', 'db-goblet-squat', 'jumping-jacks', 'rowing'];
 const ONE = ['bike', 'walk', 'elliptical', 'wall-sit', 'plank', 'march', 'run', 'incline-walk', 'stairs', 'neck-stretch', 'shoulder-stretch', 'chest-stretch', 'triceps-stretch', 'hip-stretch', 'hamstring-stretch', 'knee-hug', 'back-twist', 'cat-cow', 'child-pose', 'calf-stretch', 'quad-stretch'];
-const FILES = ['./', 'app.css', 'plan.js', 'plus.js', 'timer.js', 'accounts.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png',
-  'img/body-front.webp', 'img/body-rest.webp', 'img/body-front-chest.webp', 'img/body-back-cut.webp']
-  .concat(ONE.map((id) => 'img/ex/' + id + '-start.webp'), EX.flatMap((id) => ['img/ex/' + id + '-start.webp', 'img/ex/' + id + '-finish.webp']));
+// What the app needs to open. It is small on purpose: a new version is ready a few seconds after the app opens.
+const FILES = ['./', 'app.css', 'plan.js', 'plus.js', 'timer.js', 'accounts.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 
-// The 3D person and the 3D muscles: 1.3 MB. The page asks for it when the app itself is ready (see the message below), so a slow connection does not wait for it.
-const LATER = ['body3d.js', 'moves.js', 'coach3d.js', 'vendor/three-easyfit.js', 'vendor/person.bin', 'muscles3d.js', 'vendor/body.bin'];
+// The pictures, the 3D person and the 3D muscles: 3 MB. The page asks for them when the app itself is ready (see the message below), so a slow connection does not wait for them.
+const LATER = ['img/body-front.webp', 'img/body-rest.webp', 'img/body-front-chest.webp', 'img/body-back-cut.webp', 'body3d.js', 'moves.js', 'coach3d.js', 'vendor/three-easyfit.js', 'vendor/person.bin', 'muscles3d.js', 'vendor/body.bin']
+  .concat(ONE.map((id) => 'img/ex/' + id + '-start.webp'), EX.flatMap((id) => ['img/ex/' + id + '-start.webp', 'img/ex/' + id + '-finish.webp']));
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -21,15 +21,29 @@ self.addEventListener('install', (event) => {
   );
 });
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('easyfit-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
-  );
+  event.waitUntil((async () => {
+    const old = (await caches.keys()).filter((k) => k.startsWith('easyfit-') && k !== CACHE);
+    await Promise.all(old.map((k) => caches.delete(k)));
+    await self.clients.claim();
+    if (old.length) renew(); // no await: the page can only open again when this is over
+  })());
 });
+// The old version can still be on the screen. A page that knows this message answers, and opens again at a good moment (freshen in index.html).
+// A page from before that does not answer: it is opened again here. What was typed in a workout is saved on the phone.
+const answered = new Set();
+async function renew() {
+  const pages = await self.clients.matchAll({ type: 'window' });
+  pages.forEach((p) => p.postMessage('new'));
+  await new Promise((ok) => setTimeout(ok, 1500));
+  pages.forEach((p) => { if (!answered.has(p.id) && 'navigate' in p && !/token|error/.test(p.url)) p.navigate('./?v=' + VERSION + '#today').catch(() => {}); });
+}
 self.addEventListener('message', (event) => {
+  if (event.data === 'mine') answered.add(event.source.id);
   if (event.data !== 'later') return;
-  event.waitUntil(caches.open(CACHE).then(async (c) => { for (const f of LATER) if (!(await c.match(f))) await c.add(new Request(f, { cache: 'reload' })); }).catch(() => {}));
+  event.waitUntil((async () => {
+    const c = await caches.open(CACHE), get = async (f) => { if (!(await c.match(f))) await c.add(new Request(f, { cache: 'reload' })); };
+    for (let i = 0; i < LATER.length; i += 6) await Promise.all(LATER.slice(i, i + 6).map(get));
+  })().catch(() => {}));
 });
 // Saved files first, then the network. The login and the coach (api/) always use the network.
 self.addEventListener('fetch', (event) => {
