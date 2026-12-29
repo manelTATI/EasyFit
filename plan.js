@@ -426,8 +426,8 @@ globalThis.EasyPlan = (function () {
   var STRETCH_TWICE = { 'Upper body stretch': ['chest-stretch', 'cat-cow'] }; // short ones, to get to about 6 minutes
   /** Every name EasyFit gives to a workout. */
   var NAMES = Object.keys(ROUTINES).concat(Object.keys(STRETCH), ['My stretches', 'Cardio', 'Free workout']);
-  /** The name of a suggested workout at this place: gym workouts become Home A or Home B. */
-  function nameAt(name, place) { return place && place.at === 'home' && !/^Home/.test(name) ? (/B$/.test(name) ? 'Home B' : 'Home A') : name; }
+  /** The name of a suggested workout at this place: gym workouts become Home A or Home B, one after the other through the week. */
+  function nameAt(name, place) { return place && place.at === 'home' && !/^Home/.test(name) ? (/^Lower|^Full body B/.test(name) ? 'Home B' : 'Home A') : name; }
   function routineNames(days) { return days >= 4 ? ['Upper body A', 'Lower body A', 'Upper body B', 'Lower body B'] : ['Full body A', 'Full body B']; }
 
   // ---- Safety check -------------------------------------------------------------------------
@@ -901,17 +901,17 @@ globalThis.EasyPlan = (function () {
     for (var k = 1; k < 29; k++) { var x = plus(d, k); if (x !== skip && !pausedOn(s, x) && empty(x) && empty(plus(x, -1)) && empty(plus(x, 1))) return x; }
     return '';
   }
-  function groupsOf(x, mine) {
-    var w;
+  function groupsOf(x, mine, place) {
+    var w, n = nameAt(x.name, x.at ? { at: x.at } : place);
     if (x.kind) return [];
     if (x.k === 'own') { w = (mine || []).filter(function (m) { return m.id === x.id; })[0]; return w ? w.items.filter(function (i) { return BY[i.id] && strength(BY[i.id]) && BY[i.id].group !== 'Core'; }).map(function (i) { return BY[i.id].group; }) : []; }
-    return /^Lower/.test(x.name) ? ['Legs'] : /^Upper/.test(x.name) ? ['Chest', 'Back', 'Shoulders', 'Arms'] : ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs'];
+    return /^Lower/.test(n) ? ['Legs'] : /^Upper/.test(n) ? ['Chest', 'Back', 'Shoulders', 'Arms'] : ['Chest', 'Back', 'Shoulders', 'Arms', 'Legs'];
   }
-  /** Friendly tips about a week, for people without limits. Never a no. */
-  function weekTips(s, monday, mine) {
+  /** Friendly tips about a week, for people without limits. Never a no. place: where they train when a session does not say it. */
+  function weekTips(s, monday, mine, place) {
     var days = [], out = [], i, g;
     for (i = 0; i < 8; i++) days.push(dayPlan(s, plus(monday, i), mine).list);
-    for (i = 0; i < 7 && !out.length; i++) { g = days[i].reduce(function (l, x) { return l.concat(groupsOf(x, mine)); }, []); if (days[i + 1].some(function (x) { return groupsOf(x, mine).some(function (y) { return g.indexOf(y) >= 0; }); })) out.push({ k: 'same', i: i }); }
+    for (i = 0; i < 7 && !out.length; i++) { g = days[i].reduce(function (l, x) { return l.concat(groupsOf(x, mine, place)); }, []); if (days[i + 1].some(function (x) { return groupsOf(x, mine, place).some(function (y) { return g.indexOf(y) >= 0; }); })) out.push({ k: 'same', i: i }); }
     if (days.slice(0, 7).every(function (l) { return l.length; })) out.push({ k: 'norest' });
     return out;
   }

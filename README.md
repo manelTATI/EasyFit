@@ -136,7 +136,7 @@ second time it is opened.
 ## Reminders
 
 On Schedule you plan each day: EasyFit's suggestion, a certain workout, one of yours, cardio, stretching or rest, with its own
-time and place, up to 2 sessions a day. Drag a workout to another day or tap the pencil, then choose "Just this week" or
+time and place, up to 2 sessions a day. Tap a workout to see its exercises. Drag it to another day or tap the pencil, then choose "Just this week" or
 "Every week". You can also take a break of up to 60 days. `P.dayPlan` in `plan.js` says what is planned on a date, and
 everything reads from it. Two kinds of reminder:
 

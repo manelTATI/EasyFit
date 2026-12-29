@@ -118,10 +118,10 @@
     else if (st === 'pain') hero = heroCard('How is your pain today?', para('EasyFit makes your workout from this.', true), '<div style="padding:18px 18px 8px;border-radius:24px;background:var(--card)">' + H.pains.map(function (x) { return painSlider(x.area, x.score, P.AREAS[x.area]); }).join('') + '</div>' + redBtn('painToday', 'Show my workout'), '', 'var(--warn)');
     else if (st === 'done' || all) hero = heroCard('Done for today', para(won() + 'Well done. Rest, drink water and sleep well. ' + nextText('Next: ', '.', true)), '<div style="display:flex;flex-direction:column;gap:8px">' + redLink('#me', 'See my muscles') + (logOn(iso()).length ? '<button type="button" data-act="shareLast" class="tap" style="height:52px;border:0;border-radius:999px;font-size:17px;font-weight:700;color:#FFFFFF;' + GD + '">Share my workout</button>' : '') + '</div>') + (st === 'plan' ? '<div class="grp" style="margin:14px 14px 0">' + rowBtn('change', '', 'I want to do more', 'Stretching, cardio or another workout', IC.plus) + '</div>' : '');
     else {
-      p = todayPlan();
+      p = WK ? runPlan() : todayPlan();
       if (p.few || !p.items.length) hero = heroCard('Not enough safe exercises', para(p.kind || p.own ? 'Nothing in ' + esc(p.name) + ' is safe or possible for you today. Pick something else.' : 'With your limits, EasyFit can’t make a good workout. Ask your physio for exercises you can do.', true), '<div style="display:flex;flex-direction:column;gap:8px">' + (p.edited ? redBtn('sugReset', 'Back to EasyFit’s suggestion') : redLink('#result', 'See my limits')) + whiteBtn('change', 'Something else') + '</div>', '', 'var(--warn)') + quickRow(p, t);
       else {
-        hero = dayCard(p, t, c) + (WK ? '' : quickRow(p, t) + (p.kind ? '' : feelCard(p)));
+        hero = dayCard(p, t, c) + (WK ? '<button type="button" data-act="busyOpen" class="tap link" style="margin:4px 14px -8px;padding:0 8px">Do something else</button>' : quickRow(p, t) + (p.kind ? '' : feelCard(p)));
         list = !p.kind && !p.own && !WK ? sugList(p) : exList(p, t);
       }
     }
@@ -149,7 +149,6 @@
   function knob(on) { return '<span aria-hidden="true" style="width:52px;height:32px;flex:none;padding:3px;border-radius:999px;background:' + (on ? 'var(--brand)' : 'var(--line)') + '"><span class="knob" style="display:block;width:26px;height:26px;border-radius:50%;background:#FFFFFF;box-shadow:0 2px 5px rgba(0,0,0,.2);transform:translateX(' + (on ? 20 : 0) + 'px)"></span></span>'; }
   function wait2(h) { return h < 24 ? 'about ' + h + (h === 1 ? ' hour' : ' hours') : 'about ' + Math.round(h / 24) + (Math.round(h / 24) === 1 ? ' day' : ' days'); }
   // ---- Today ----
-  function placeWord() { return place().at === 'home' ? 'At home' : 'At the gym'; }
   /** The big card: what, how long, and one button. */
   function dayCard(p, t, c) {
     var lead = p.items.filter(function (i) { return p.kind || P.strength(P.BY[i.id]); })[0] || p.items[0], run = !!WK, name = p.kind === 'cardio' ? P.BY[p.items[0].id].name : p.name, left = p.all ? p.all.length - p.items.length : 0;
@@ -158,7 +157,7 @@
     return '<section aria-label="Your workout" style="position:relative;height:366px;margin:14px 14px 0;border-radius:36px;overflow:hidden;color:#FFFFFF;background:' + BLUE + '"><div style="position:absolute;left:96px;top:64px">' + rings(0, 0, 320, 210) + '</div>' +
       '<img class="bare" src="' + pic(lead.id, true) + '" alt="" style="position:absolute;right:-8px;top:78px;width:228px;height:228px;object-fit:contain">' +
       '<div style="position:absolute;left:22px;top:22px;width:252px"><p style="min-height:20px;font-size:15px;line-height:20px;font-weight:600;color:rgba(255,255,255,.92)">' + (run ? 'In progress' : when) + '</p><h2 style="margin-top:4px;font-size:' + (name.length > 15 ? '29px;line-height:33px' : '38px;line-height:41px') + ';font-weight:800;letter-spacing:-.025em;overflow-wrap:anywhere">' + esc(name) + '</h2></div>' +
-      '<ul style="position:absolute;left:22px;bottom:94px;z-index:1;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px">' + fact(IC.clock, p.mins + ' min') + fact(p.kind === 'cardio' ? IC.heart : IC.list, p.kind === 'cardio' ? 'Easy pace' : p.items.length + (p.kind ? ' stretches' : p.items.length === 1 ? ' exercise' : ' exercises')) + fact(place().at === 'home' ? IC.home : IC.dumb, placeWord()) + (left > 0 ? fact(IC.minus, left + ' left out today') : '') + '</ul>' +
+      '<ul style="position:absolute;left:22px;bottom:94px;z-index:1;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:9px">' + fact(IC.clock, p.mins + ' min') + fact(p.kind === 'cardio' ? IC.heart : IC.list, p.kind === 'cardio' ? 'Easy pace' : p.items.length + (p.kind ? ' stretches' : p.items.length === 1 ? ' exercise' : ' exercises')) + fact(p.at === 'home' ? IC.home : IC.dumb, p.at === 'home' ? 'At home' : 'At the gym') + (left > 0 ? fact(IC.minus, left + ' left out today') : '') + '</ul>' +
       (run ? '' : '<button type="button" data-act="change" aria-label="More choices for today" class="tap icn" style="position:absolute;right:14px;top:14px;color:#FFFFFF;' + GD + '">' + icon(IC.more, '#FFFFFF', 24, 3.4) + '</button>') +
       '<button type="button" data-act="startWk" class="tap" style="position:absolute;left:12px;right:12px;bottom:12px;height:62px;gap:10px;font-size:20px;' + RED + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="' + IC.play + '"></path></svg>' + (run ? 'Go on' : t.today ? 'Start' : 'Start today') + '</button></section>' +
       (c.status === 'adapted' ? '<a href="#result" class="link" style="margin:4px 14px -6px;padding:0 8px">' + icon(IC.shield, 'var(--brandT)', 19, 2) + '<span style="margin-left:7px">Adapted to your check-up</span></a>' : '');
@@ -189,14 +188,14 @@
       (home ? '<button type="button" data-act="gear" class="tap link" style="margin:2px 14px -8px;padding:0 8px;font-size:15px">' + gearText() + '. Change</button>' : '');
   }
   function gearText() { var g = MY.gear || []; return 'You have: ' + (g.length ? g.map(function (x) { return x === 'band' ? 'a band' : 'dumbbells'; }).join(' and ') : 'no equipment'); }
-  /** Seven days in one line. A tap opens the schedule. */
+  /** Seven days in one line. A tap on a planned day shows its exercises, a tap on another one opens the schedule. */
   function weekRow() {
-    var now = iso(), t = P.weekday(now), said = [];
+    var now = iso(), t = P.weekday(now);
     var h = DAY_NAMES.map(function (n, i) {
-      var d = P.plus(now, i - t), ok = logOn(d).length > 0, plan = i >= t && planOn(d).list.length > 0, today = i === t; said.push(n + (ok ? ' trained' : plan ? ' planned' : ' free'));
-      return '<span style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;line-height:16px;font-weight:' + (today ? 800 : 600) + ';color:' + (today ? 'var(--ink)' : 'var(--soft)') + '">' + n[0] + '<span style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;' + (ok ? 'background:var(--brand);color:#FFFFFF' : plan ? 'background:var(--tint);color:var(--brandT)' : 'color:var(--soft)') + (today ? ';box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--brandT)' : '') + '">' + (ok ? icon(IC.check, '#FFFFFF', 18, 3) : +d.slice(8)) + '</span></span>';
+      var d = P.plus(now, i - t), ok = logOn(d).length > 0, plan = i >= t && planOn(d).list.length > 0, today = i === t, see = plan && !ok, tag = see ? 'button type="button" data-act="seeDay" data-arg="' + d + '"' : 'a href="#schedule"';
+      return '<' + tag + ' aria-label="' + n + ' ' + (+d.slice(8)) + (ok ? ', trained. Open my schedule' : plan ? ', ' + esc(planOn(d).list.map(titleOf).join(' and ')) + '. See the exercises' : ', free. Open my schedule') + '" class="tap" style="flex:1;min-width:0;padding:2px 0 6px;border:0;background:none;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;line-height:16px;font-weight:' + (today ? 800 : 600) + ';color:' + (today ? 'var(--ink)' : 'var(--soft)') + '">' + n[0] + '<span style="width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;' + (ok ? 'background:var(--brand);color:#FFFFFF' : plan ? 'background:var(--tint);color:var(--brandT)' : 'color:var(--soft)') + (today ? ';box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--brandT)' : '') + '">' + (ok ? icon(IC.check, '#FFFFFF', 18, 3) : +d.slice(8)) + '</span></' + (see ? 'button>' : 'a>');
     }).join('');
-    return '<a href="#schedule" aria-label="This week: ' + said.join(', ') + '. Open my schedule" class="tap" style="margin:14px 14px 0;padding:2px 2px 6px;display:flex;text-decoration:none">' + h + '</a>';
+    return '<nav aria-label="This week" style="margin:14px 14px 0;padding:0 2px;display:flex">' + h + '</nav>';
   }
   /** Where they are in their program, or a way in. On Sunday, Monday and Tuesday: the week in review. */
   function extraRows() {
@@ -217,9 +216,10 @@
     var l = WK ? WK.items : p.items;
     return '<div style="margin:22px 14px 0"><div style="padding:0 6px;display:flex;align-items:center;justify-content:space-between"><h2 class="h2">' + (WK ? 'Your workout' : 'Your exercises') + '</h2>' + (p.own && !WK ? '<a href="#mine-' + t.id + '" class="link" style="padding:0">Edit</a>' : '') + '</div><div class="grp" style="margin-top:10px">' + l.map(function (i) {
       var e = P.BY[i.id], dn = WK ? i.rows.filter(function (r) { return r.d; }).length : 0;
-      return '<a href="#tutorial-' + e.id + '" class="lrow" style="min-height:74px;padding:8px 14px 8px 10px"><img src="' + pic(e.id, true) + '" alt="" loading="lazy" style="width:58px;height:58px;flex:none;border-radius:18px;object-fit:contain"><span style="flex:1;min-width:0"><b style="display:block;font-weight:600">' + e.name + '</b><span class="soft" style="display:block;font-weight:400">' + (WK ? (dn ? dn + ' of ' + i.rows.length + ' done' : 'Not started') : setsText(i)) + '</span></span>' + icon(IC.right, 'var(--mute)', 18, 2.4) + '</a>';
+      return exLine(e.id, WK ? (dn ? dn + ' of ' + i.rows.length + ' done' : setsText(i)) : setsText(i));
     }).join('') + '</div></div>';
   }
+  function exLine(id, sub) { return '<a href="#tutorial-' + id + '" data-act="go" data-arg="#tutorial-' + id + '" class="lrow" style="min-height:74px;padding:8px 14px 8px 10px"><img src="' + pic(id, true) + '" alt="" loading="lazy" style="width:58px;height:58px;flex:none;border-radius:18px;object-fit:contain"><span style="flex:1;min-width:0"><b style="display:block;font-weight:600">' + P.BY[id].name + '</b><span class="soft" style="display:block;font-weight:400">' + sub + '</span></span>' + icon(IC.right, 'var(--mute)', 18, 2.4) + '</a>'; }
   sheets.less = function () {
     var p = todayPlan(), now = X.date === iso() ? X.short || 0 : 0;
     return { title: 'How much time today?', body: '<div style="display:flex;gap:8px">' + [20, 30, 45, 0].map(function (m) { var on = now === m; return chip('less', m, m ? m + ' min' : 'All of it', on, 'flex:1;min-height:56px;padding:8px 4px' + (on ? '' : ';background:var(--card)')); }).join('') + '</div><p class="soft" style="padding:0 6px">Now: ' + p.items.length + ' exercises, about ' + p.mins + ' min. EasyFit keeps the warm-up and the most important exercises, 3 at least.</p>' + redBtn('closeSheet', 'Done') };
@@ -559,6 +559,15 @@
   };
   sheets.clash = function () {
     return { title: 'Your body needs a rest day', body: '<p style="padding:0 6px;font-size:17px;line-height:24px">With your check-up, EasyFit keeps one session a day and a rest day after it. This change would break that, so it is not saved.</p>' + (SH.free ? redBtn('clashOk', 'Use ' + dayText(SH.free) + ' instead') : '') + whiteBtn('closeSheet', 'Leave it as it was') };
+  };
+  /** One planned day, only to look at: each workout with its exercises, as EasyFit makes it now. */
+  sheets.see = function () {
+    var l = planOn(SH.date).list, home = false;
+    return { title: big(P.dateOf(SH.date).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })), body: l.map(function (x) {
+      var p = planOf(x), ok = p.items.length && !p.few; if (p.at === 'home' && !p.kind) home = true;
+      return '<div style="padding:4px 6px 0"><h3 style="font-size:22px;line-height:27px;font-weight:700;overflow-wrap:anywhere">' + esc(titleOf(x)) + '</h3><p class="soft" style="margin-top:2px">' + fmtT(x.t) + (p.kind === 'stretch' ? '' : p.at === 'home' ? ', at home' : ', at the gym') + (ok ? ', about ' + p.mins + ' min' : '') + '</p></div>' +
+        (ok ? '<div class="grp" style="flex:none">' + p.items.map(function (i) { return exLine(i.id, setsText(i)); }).join('') + '</div>' : note('Nothing in it is safe or possible for you now. Change this day, or look at your check-up.'));
+    }).join('') + (home ? '<p class="soft" style="padding:0 6px">' + gearText() + '.</p>' : '') + '<p class="soft" style="padding:0 6px">On the day, EasyFit checks it again with your pain and how you feel.</p>' + redBtn('openDay', 'Change this day', SH.date) };
   };
   /** One day of the schedule. The changes are a draft until they choose for which weeks. */
   sheets.day = function () {
@@ -1304,14 +1313,14 @@
     var rows = DAY_SHORT.map(function (n, i) {
       var d = P.plus(monday, i), pl = planOn(d), log = logOn(d), past = d < t, l = past && d < SCH.since ? [] : pl.list, ok = P.doneOn(l, log), extra = log.slice(ok.filter(Boolean).length), off = P.pausedOn(SCH, d);
       var line = function (b, sub, done, x) {
-        return '<div style="display:flex;align-items:center;gap:6px;min-height:44px">' + (x && !past && !done ? '<span data-grab="ses" data-from="' + d + '" data-j="' + x.j + '" aria-hidden="true" style="width:26px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab">' + icon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', 'var(--mute)', 20, 3) + '</span>' : '') + '<span style="flex:1;min-width:0"><b style="display:block;font-size:17px;line-height:22px;overflow-wrap:anywhere">' + b + '</b>' + (sub ? '<span style="display:block;font-size:14px;line-height:19px;color:var(--soft)">' + sub + '</span>' : '') + '</span>' + (done ? '<span role="img" aria-label="Done" style="width:28px;height:28px;flex:none;border-radius:50%;background:var(--brand);display:flex;align-items:center;justify-content:center">' + icon('M5 12.5l4.5 4.5L19 7.5', '#FFFFFF', 17, 3) + '</span>' : '') + '</div>';
+        return '<div style="display:flex;align-items:center;gap:6px;min-height:44px">' + (x && !past && !done ? '<span data-grab="ses" data-from="' + d + '" data-j="' + x.j + '" aria-hidden="true" style="width:26px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab">' + icon('M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01', 'var(--mute)', 20, 3) + '</span>' : '') + (x && !past && !done ? '<button type="button" data-act="seeDay" data-arg="' + d + '" class="tap" style="flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;text-align:left">' : '<span style="flex:1;min-width:0">') + '<b style="display:block;font-size:17px;line-height:22px;overflow-wrap:anywhere">' + b + '</b>' + (sub ? '<span style="display:block;font-size:14px;line-height:19px;color:var(--soft)">' + sub + '</span>' : '') + (x && !past && !done ? '<span style="display:block;font-size:14px;line-height:19px;font-weight:600;color:var(--brandT)">See the exercises</span></button>' : '</span>') + (done ? '<span role="img" aria-label="Done" style="width:28px;height:28px;flex:none;border-radius:50%;background:var(--brand);display:flex;align-items:center;justify-content:center">' + icon('M5 12.5l4.5 4.5L19 7.5', '#FFFFFF', 17, 3) + '</span>' : '') + '</div>';
       };
       if (past && !l.length && !extra.length) return '';
       var inner = l.map(function (x, k) { return line(esc(titleOf(x)), fmtT(x.t) + (x.at ? ', ' + (x.at === 'home' ? 'at home' : 'at the gym') : '') + (past && !ok[k] ? ', not done' : ''), ok[k], x); }).join('') + extra.map(function (e) { return line(esc(e.name), 'Extra', true); }).join('') || line('<span style="font-weight:500;color:var(--soft)">' + (off ? 'Break' : past ? 'Nothing' : 'Rest') + '</span>', '', false);
       return '<li ' + (past ? '' : 'data-drop="' + d + '" ') + 'style="display:flex;align-items:center;gap:12px;padding:8px 10px 8px 14px;border-radius:24px;border:2px solid ' + (d === t ? 'var(--brandT)' : 'transparent') + ';background:' + (past ? 'var(--off)' : 'var(--card)') + ';box-shadow:none"><span style="width:42px;flex:none;text-align:center;color:' + (d === t ? 'var(--brandT)' : 'var(--ink)') + '"><b style="display:block;font-size:15px;line-height:19px">' + n + '</b><span style="font-size:19px;line-height:23px;font-weight:700">' + (+d.slice(8)) + '</span></span><div style="flex:1;min-width:0">' + inner + '</div>' +
         (past || off ? '' : '<button type="button" data-act="openDay" data-arg="' + d + '" aria-label="Change ' + DAY_NAMES[i] + '" class="tap" style="width:44px;height:44px;flex:none;border:0;border-radius:50%;background:var(--fill);display:flex;align-items:center;justify-content:center">' + icon('M5 19l1-4L15.500 5.500a2 2 0 0 1 3 3L9 18z', 'var(--brandT)', 20, 2) + '</button>') + '</li>';
     }).join('');
-    var c = chk(), tips = c.limited ? [] : P.weekTips(SCH, monday, MY.own).map(function (x) { return x.k === 'norest' ? 'This week has no rest day. One free day helps your muscles grow.' : 'The same muscles come on ' + DAY_NAMES[x.i] + ' and ' + DAY_NAMES[(x.i + 1) % 7] + '. A day in between is better.'; });
+    var c = chk(), tips = c.limited ? [] : P.weekTips(SCH, monday, MY.own, { at: MY.at }).map(function (x) { return x.k === 'norest' ? 'This week has no rest day. One free day helps your muscles grow.' : 'The same muscles come on ' + DAY_NAMES[x.i] + ' and ' + DAY_NAMES[(x.i + 1) % 7] + '. A day in between is better.'; });
     if (c.limited && P.clashes(SCH, c, t).length) tips.push('Your plan has two days in a row. With your check-up, EasyFit keeps a rest day after each session.');
     var best = P.bestDays(H, c), better = c.status !== 'todo' && c.status !== 'stop' && best.join() !== schDays().join() ? best.map(function (x, i) { return x ? DAY_NAMES[i] : ''; }).filter(Boolean).join(', ') : '';
     var wkBtn = function (d, label, off, path) { return '<button type="button" data-act="week" data-arg="' + d + '" aria-label="' + label + '"' + (off ? ' disabled' : '') + ' class="tap" style="width:46px;height:46px;border:0;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;opacity:' + (off ? .35 : 1) + '">' + icon(path, 'var(--ink)', 20, 2.3) + '</button>'; };
@@ -1319,7 +1328,7 @@
     return '<div class="scr noscroll" style="overflow-y:auto;background:' + LIGHT + '">' +
       roundBtn(TRAIL.length > 1 && TRAIL[TRAIL.length - 1] === location.hash ? TRAIL[TRAIL.length - 2] : '#today', 'Back', icon('M14.5 5.5 8 12l6.5 6.5', 'var(--ink)', 22, 2.2), 16) +
       '<div style="padding:120px 14px 40px;display:flex;flex-direction:column;gap:16px">' +
-      '<div style="padding:0 6px"><h1 style="font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Schedule</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:var(--soft)">Plan your week. Drag a workout to another day, or tap the pencil.</p></div>' +
+      '<div style="padding:0 6px"><h1 style="font-size:34px;line-height:39px;font-weight:700;letter-spacing:-.02em">Schedule</h1><p style="margin-top:4px;font-size:17px;line-height:24px;color:var(--soft)">Plan your week. Tap a workout to see its exercises, the pencil to change it, or drag it to another day.</p></div>' +
       '<div style="display:flex;align-items:center;justify-content:space-between">' + wkBtn(-1, 'The week before', !wk, 'M14.5 5.5 8 12l6.5 6.5') + '<h2 style="font-size:19px;line-height:24px;font-weight:700;text-align:center">' + (wk ? wk === 1 ? 'Next week' : 'In ' + wk + ' weeks' : 'This week') + '<span style="display:block;font-size:14px;line-height:18px;font-weight:500;color:var(--soft)">' + short(monday) + ' to ' + short(P.plus(monday, 6)) + '</span></h2>' + wkBtn(1, 'The week after', wk === 4, 'M9.5 5.5 16 12l-6.5 6.5') + '</div>' +
       '<ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px">' + rows + '</ul>' + tips.map(function (x) { return '<p style="flex:none;padding:14px 18px;border-radius:24px;background:var(--tint);font-size:16px;line-height:22px">' + x + '</p>'; }).join('') +
       (better ? '<section style="' + card + '"><p style="font-size:16px;line-height:22px"><b>Better for you:</b> ' + better + '.</p><div style="margin-top:10px">' + chip('useDays', '', 'Use these days', false) + '</div></section>' : '') +
@@ -1589,6 +1598,8 @@
     if (had && !p.week) saveSch();
     ST.notes = ST.notes || {};
     if (!ST.badges) { ST.badges = {}; award(); }
+    // Opened in an older version, nothing done, and for the other place: today's plan is right, this one is not.
+    if (WK && !WK.at && !WK.finish && wkAt() !== place().at && !wkAll().some(began)) { WK = null; saveWK(); }
     CK = { step: 0, raw: {} };
   }
   /** Keep the day each achievement was won. */
@@ -1626,10 +1637,8 @@
   /** Make the workout of a planned session, with today's rules. */
   function planOf(x) {
     var at = x.today || x.date === iso() ? place() : { at: x.at || MY.at, gear: MY.gear || [] };
-    if (x.kind === 'cardio') return P.cardio(x.act, x.mins, H, chk(), ST, undefined, at);
-    if (x.kind === 'stretch') return P.stretch(x.name, H, chk(), ST);
-    if (x.k === 'own' && ownById(x.id)) return P.own(ownById(x.id), H, chk(), ST, undefined, at);
-    return namedPlan(x.name, at);
+    return Object.assign(x.kind === 'cardio' ? P.cardio(x.act, x.mins, H, chk(), ST, undefined, at) : x.kind === 'stretch' ? P.stretch(x.name, H, chk(), ST) :
+      x.k === 'own' && ownById(x.id) ? P.own(ownById(x.id), H, chk(), ST, undefined, at) : namedPlan(x.name, at), { at: at.at });
   }
   /** "Add to today's workout": only for today, and only what is not in it yet. */
   function extras(p) { return X.date !== iso() ? [] : (X.add || []).filter(function (id) { return !why(id) && P.fits(id, place()) && !p.items.some(function (i) { return i.id === id; }); }); }
@@ -1672,6 +1681,10 @@
     if (!raw && f && !p.kind && p.items.length && !p.few) { l = U.lighter(p.items, f); if (l.notes.length) { p.items = l.items; p.notes = l.notes; p.mins = P.minutes(p.items); } }
     return p;
   }
+  /** Where the workout in progress was started. An older one did not keep it: a machine means the gym. */
+  function wkAt() { return WK.at || (WK.items.some(function (i) { return P.BY[i.id].place === 'gym'; }) ? 'gym' : place().at); }
+  /** The workout in progress, for the card on Today. */
+  function runPlan() { return { name: WK.name, kind: WK.kind || '', own: WK.own, items: WK.items, mins: P.minutes(WK.items), at: wkAt() }; }
   /** The workout in progress, without anything the check-up no longer allows. */
   function workout() {
     if (!WK) return null;
@@ -1706,7 +1719,7 @@
     hideToast();
     var items = p.items.filter(function (i) { return !why(i.id); });
     if (!items.length) return false;
-    WK = { date: iso(), name: p.name, own: p.own, items: items.map(withSets), i: 0, feel: '', pain: 0, v: 2, seen: Date.now(), tm: null }; saveWK();
+    WK = { date: iso(), name: p.name, own: p.own, at: p.at || place().at, items: items.map(withSets), i: 0, feel: '', pain: 0, v: 2, seen: Date.now(), tm: null }; saveWK();
     return true;
   }
   /** Cardio or stretching. The rules look again at the moment it starts. */
@@ -1717,7 +1730,7 @@
     if (!items.length) { S.msg = 'Pick something first.'; return false; }
     hideToast();
     S.msg = '';
-    WK = { date: iso(), kind: p.kind, name: p.name, items: items.map(withSets), i: 0, side: 0, feel: '', pain: 0, v: 2, seen: Date.now(), tm: null };
+    WK = { date: iso(), kind: p.kind, name: p.name, at: p.at || place().at, items: items.map(withSets), i: 0, side: 0, feel: '', pain: 0, v: 2, seen: Date.now(), tm: null };
     T.start(WK, Date.now()); saveWK(); say2('ready');
     return true;
   }
@@ -2123,7 +2136,7 @@
     shareGo: function () { var f = new File([SH.blob], 'easyfit.jpg', { type: 'image/jpeg' }); navigator.share({ files: [f] }).catch(function () {}); return true; },
     go: function (a) { return go(a); },
     closeSheet: function () { closeSheet(); return true; },
-    place: function (a) { MY.at = a; MY.atOn = iso(); saveMY(); if (a === 'home' && !MY.gear) openSheet('gear', { gear: [] }); },
+    place: function (a) { MY.at = a; MY.atOn = iso(); saveMY(); if (liveWk() && wkAt() !== a && !wkAll().some(began)) { WK = null; saveWK(); undoToast('Your workout is now for ' + (a === 'home' ? 'home' : 'the gym')); } if (a === 'home' && !MY.gear) openSheet('gear', { gear: [] }); },
     gear: function () { openSheet('gear', { gear: (MY.gear || []).slice() }); return true; },
     gearPick: function (a) { if (a) toggle(SH.gear, a); else SH.gear = []; drawSheet(); return true; },
     gearOk: function () { MY.gear = SH.gear; saveMY(); closeSheet(function () { render(false); }); return true; },
@@ -2158,6 +2171,8 @@
     earlyNo: function () { SCH.early = null; saveSch(); },
     // Schedule
     week: function (a) { S.wk = Math.max(0, Math.min(4, (S.wk || 0) + +a)); },
+    busyOpen: function () { openSheet('busy'); return true; },
+    seeDay: function (a) { openSheet('see', { date: a }); return true; },
     openDay: function (a) { openSheet('day', { date: a, list: P.listOn(SCH, a) }); return true; },
     dayPick: function (a) { SH.pick = +a; SH.act = ''; drawSheet(true); return true; },
     dayKind: function (a) {

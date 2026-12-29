@@ -37,6 +37,13 @@ test('move every week, swap, both, copy, skip and empty', () => {
   assert.deepEqual(names(P.clearWeek(S(), T, true, T)).join(''), '');
   const one = P.clearWeek(S(), T, false, T); assert.equal(names(one).join(''), ''); assert.deepEqual(names(one, P.plus(T, 7)), WEEK);
 });
+test('a week at home: Home A and Home B take turns, and two days in a row give a tip', () => {
+  const home = { at: 'home' }, l = [0, 1, 3, 4].map((d) => P.dayPlan(S(), P.plus(T, d)).list[0]);
+  assert.deepEqual(l.map((x) => P.nameAt(x.name, home)), ['Home A', 'Home B', 'Home A', 'Home B']);
+  assert.deepEqual(l.map((x) => P.nameAt(x.name, { at: 'gym' })), ['Upper body A', 'Lower body A', 'Upper body B', 'Lower body B']);
+  assert.deepEqual(['Full body A', 'Full body B', 'Home B'].map((n) => P.nameAt(n, home)), ['Home A', 'Home B', 'Home B']);
+  assert.deepEqual(P.weekTips(S(), T, [], { at: 'gym' }), []); assert.deepEqual(P.weekTips(S(), T, [], home), [{ k: 'same', i: 0 }]);
+});
 test('two sessions with two times, in order, and which one is done', () => {
   const s = P.setDay(S(), T, [{ k: 'stretch', n: 'Full body stretch', t: '20:00', at: 'home' }, { k: 'cardio', act: 'walk', mins: 20, t: '07:00' }], false, T), l = P.dayPlan(s, T).list;
   assert.deepEqual(l.map((x) => x.t + ' ' + x.name), ['07:00 Walking, 20 min', '20:00 Full body stretch']);
